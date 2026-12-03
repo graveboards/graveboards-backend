@@ -127,21 +127,29 @@ def validate_value(value: Any, schema: dict[str, Any], path: list[str]) -> None:
             for i, item in enumerate(value):
                 validate_value(item, items_schema, [*path, str(i)])
         case "string":
-            # The URI parser converts valid date-time leaves for the database driver.
-            if prop_format == "date-time" and isinstance(value, datetime):
-                return
-            if not isinstance(value, str):
-                raise DeepObjectValidationError(
-                    path, f"Expected string, got {type(value).__name__}"
-                )
-
             if prop_format == "date-time":
+                if isinstance(value, datetime):
+                    if value.tzinfo is None:
+                        raise DeepObjectValidationError(path, "Expected timezone-aware date-time")
+                    return
+                if not isinstance(value, str):
+                    raise DeepObjectValidationError(
+                        path, f"Expected string, got {type(value).__name__}"
+                    )
                 try:
-                    datetime.fromisoformat(value.replace("Z", "+00:00"))
+                    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
                 except ValueError:
                     raise DeepObjectValidationError(
                         path, f"Expected ISO 8601 date-time string, got '{value}'"
                     ) from None
+                if parsed.tzinfo is None:
+                    raise DeepObjectValidationError(path, "Expected timezone-aware date-time")
+                return
+
+            if not isinstance(value, str):
+                raise DeepObjectValidationError(
+                    path, f"Expected string, got {type(value).__name__}"
+                )
         case "integer":
             if not isinstance(value, int):
                 raise DeepObjectValidationError(

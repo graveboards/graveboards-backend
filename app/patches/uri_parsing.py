@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import re
 from datetime import datetime
 from typing import Any
@@ -370,10 +371,12 @@ class OpenAPIURIParserPatched(OpenAPIURIParser):
                     case "integer":
                         return int(data)
                     case "number":
-                        return float(data)
+                        parsed = float(data)
+                        return parsed if math.isfinite(parsed) else data
                     case "string":
                         if schema.get("format") == "date-time":
-                            return datetime.fromisoformat(data.replace("Z", "+00:00"))
+                            parsed = datetime.fromisoformat(data.replace("Z", "+00:00"))
+                            return parsed if parsed.tzinfo is not None else data
             except ValueError:
                 pass
             return data
