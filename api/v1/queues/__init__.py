@@ -125,7 +125,16 @@ async def post(body: dict[str, Any], **_kwargs: Any) -> APIResponse:
     if await db.get(Queue, user_id=user_id, name=queue_name):
         raise Conflict(f"Queue '{queue_name}' already exists for user '{user_id}'")
 
-    body = bleach_body(body, whitelisted_keys={"user_id", "name", "description", "visibility"})
+    body = bleach_body(
+        body,
+        whitelisted_keys={
+            "user_id",
+            "name",
+            "description",
+            "visibility",
+            "auto_reject_ranked",
+        },
+    )
 
     await db.add(Queue, **body)
 
@@ -141,7 +150,16 @@ async def patch(queue_id: int, body: dict[str, Any], **_kwargs: Any) -> APIRespo
     """
     db: PostgresqlDB = request.state.db
 
-    body = bleach_body(body, whitelisted_keys={"name", "description", "visibility", "is_open"})
+    body = bleach_body(
+        body,
+        whitelisted_keys={
+            "name",
+            "description",
+            "visibility",
+            "is_open",
+            "auto_reject_ranked",
+        },
+    )
 
     queue = await db.get(Queue, id=queue_id)
 

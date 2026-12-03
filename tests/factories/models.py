@@ -66,6 +66,7 @@ def create_queue(user_id: int | None = None, **kwargs: Any) -> Queue:
         updated_at=kwargs.get("updated_at"),
         is_open=kwargs.get("is_open", True),
         visibility=kwargs.get("visibility", 0),
+        auto_reject_ranked=kwargs.get("auto_reject_ranked", True),
         managers=kwargs.get("managers", []),
         requests=kwargs.get("requests", []),
         user_profile=kwargs.get("user_profile"),

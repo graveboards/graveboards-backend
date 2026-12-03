@@ -21,6 +21,8 @@ Queue:
             type: boolean
         enforce_user_id_match:
             type: boolean
+        auto_reject_ranked:
+            type: boolean
         visibility:
             $ref: "./sub_schemas/visibility.yaml#/Visibility"
         user_profile:
@@ -49,6 +51,8 @@ QueueCreate:
             $ref: "./sub_schemas/visibility.yaml#/Visibility"
         enforce_user_id_match:
             type: boolean
+        auto_reject_ranked:
+            type: boolean
     required:
         - user_id
         - name
@@ -65,6 +69,8 @@ QueuePatch:
         is_open:
             type: boolean
         enforce_user_id_match:
+            type: boolean
+        auto_reject_ranked:
             type: boolean
         visibility:
             $ref: "./sub_schemas/visibility.yaml#/Visibility"

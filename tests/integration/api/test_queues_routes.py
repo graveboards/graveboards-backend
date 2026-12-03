@@ -147,6 +147,70 @@ class TestQueuesPatchIntegration:
 
     @pytest.mark.integration
     @pytest.mark.asyncio
+    async def test_admin_can_disable_auto_reject_ranked(
+        self, test_client_with_mocks: Any, admin_user_token: Any
+    ) -> None:
+        """Test admin can toggle automatic rejection for a queue."""
+        from app.database.models import Queue
+
+        mock_db = AsyncMock()
+
+        mock_queue = MagicMock()
+        mock_queue.id = self.TEST_QUEUE_ID
+        mock_queue.user_id = 12345678
+        mock_queue.name = "Test Queue"
+        mock_queue.description = "Original description"
+        mock_queue.visibility = 0
+        mock_queue.is_open = True
+        mock_queue.auto_reject_ranked = True
+
+        mock_user = MagicMock()
+        mock_user.id = 11111111
+        admin_role = MagicMock()
+        admin_role.name = "admin"
+        mock_user.roles = [admin_role]
+
+        async def mock_get(model: Any, **kwargs: Any) -> Any:
+            if model == Queue:
+                return mock_queue
+            return mock_user
+
+        mock_db.get = AsyncMock(side_effect=mock_get)
+        mock_db.update = AsyncMock()
+
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with (
+            patch(
+                "app.security.decorators.role_authorization.get_authenticated_user_id",
+                return_value=11111111,
+            ),
+            patch(
+                "app.security.decorators.auth_context.get_authenticated_user_id",
+                return_value=11111111,
+            ),
+            patch(
+                "app.security.decorators.ownership_authorization.get_authenticated_user_id",
+                return_value=11111111,
+            ),
+            patch(
+                "app.security.decorators.ownership_filter.get_authenticated_user_id",
+                return_value=11111111,
+            ),
+            patch("app.security.decorators.utils.get_authenticated_user_id", return_value=11111111),
+        ):
+            headers = {"Authorization": f"Bearer {admin_user_token}"}
+            response = test_client.patch(
+                f"/api/v1/queues/{self.TEST_QUEUE_ID}",
+                json={"auto_reject_ranked": False},
+                headers=headers,
+            )
+
+        assert response.status_code == 200
+        mock_db.update.assert_called_once_with(Queue, self.TEST_QUEUE_ID, auto_reject_ranked=False)
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
     async def test_queue_owner_can_update_queue(
         self, test_client_with_mocks: Any, admin_user_token: Any
     ) -> None:

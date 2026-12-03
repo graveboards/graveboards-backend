@@ -39,6 +39,7 @@ class Queue(Base):
     is_open: Mapped[bool] = mapped_column(Boolean, default=True)
     visibility: Mapped[int] = mapped_column(Integer, default=0)
     enforce_user_id_match: Mapped[bool] = mapped_column(Boolean, default=True)
+    auto_reject_ranked: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
 
     # Relationships
     requests: Mapped[list[Request]] = relationship(

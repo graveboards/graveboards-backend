@@ -31,6 +31,7 @@ class QueueSchema(BaseModel, BaseModelExtra):
     is_open: bool | None = None
     visibility: int | None = None
     enforce_user_id_match: bool | None = None
+    auto_reject_ranked: bool | None = None
 
     requests: list[RequestSchema] = []  # noqa: RUF012
     managers: list[UserSchema] = []  # noqa: RUF012
@@ -49,6 +50,7 @@ class QueueCreateSchema(BaseModel, BaseModelExtra):
     description: str | None = None
     visibility: int | None = None
     enforce_user_id_match: bool | None = None
+    auto_reject_ranked: bool | None = None
 
 
 class QueueUpdateSchema(BaseModel, BaseModelExtra):
@@ -62,3 +64,4 @@ class QueueUpdateSchema(BaseModel, BaseModelExtra):
     is_open: bool | None = None
     visibility: int | None = None
     enforce_user_id_match: bool | None = None
+    auto_reject_ranked: bool | None = None
