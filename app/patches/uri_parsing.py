@@ -331,12 +331,35 @@ class OpenAPIURIParserPatched(OpenAPIURIParser):
     ) -> Any:
         """Coerce filter leaves using their declared OpenAPI types.
 
-        Text that resembles a number, boolean, or date must remain text. Date-time
-        fields become datetime objects for the SQL driver; invalid input stays
-        unchanged so the parameter validator can report its field path.
+        Text that resembles a number, boolean, or date remains text unless the
+        resolved schema explicitly names another type. Date-time leaves become
+        timezone-aware datetime objects for the SQL driver; invalid or naive
+        input stays unchanged so the parameter validator can report its field
+        path.
+
+        Args:
+            param:
+                Parameter definition or schema.
+            value:
+                Raw filters value.
+            parameter_type:
+                Location context (unused but required).
+            parameter_name:
+                Parameter name (optional).
+
+        Returns:
+        -------
+            Coerced filters structure matching schema shape.
         """
 
         def cast(data: Any, schema: dict[str, Any]) -> Any:
+            """Coerce one value against its resolved schema.
+
+            Chooses a ``oneOf`` branch by runtime shape, then recurses through
+            objects and arrays. Scalar strings are cast only when the schema
+            explicitly names a type; unsupported or invalid values are returned
+            unchanged for validation.
+            """
             if "oneOf" in schema:
                 shape = (
                     "object"
