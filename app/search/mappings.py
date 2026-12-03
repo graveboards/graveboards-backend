@@ -111,6 +111,7 @@ SCOPE_OPTIONS_MAPPING: dict[Scope, tuple[_AbstractLoad, ...]] = {
             joinedload(Queue.user_profile),
             selectinload(Queue.manager_profiles),
             noload(Queue.requests),
+            noload(Queue.rules),
         ),
     ),
 }

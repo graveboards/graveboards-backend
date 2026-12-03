@@ -1,12 +1,12 @@
-"""Queue read-visibility and ownership authorization."""
+"""Queue and queue-owned resource read-visibility and ownership authorization."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy.sql import or_, true
+from sqlalchemy.sql import false, or_, true
 
-from app.database.models import Queue, User
+from app.database.models import Queue, Request, User
 from app.database.roles import is_admin
 
 if TYPE_CHECKING:
@@ -37,6 +37,29 @@ async def queue_visibility_where(
         Queue.user_id == caller_user_id,
         Queue.managers.any(User.id == caller_user_id),
     )
+
+
+async def request_visibility_where(
+    db: PostgresqlDB,
+    caller_user_id: int | None,
+    *,
+    queue_id: int | None = None,
+) -> ColumnElement[Any]:
+    """Build a WHERE condition restricting requests to queues the caller may read.
+
+    Requests have no visibility of their own; they inherit their queue's. Without a
+    pinned queue this uses the listing policy, so unlisted queues stay out of
+    discovery. A pinned queue is a direct fetch by ID, so unlisted queues are readable
+    there too; private queues still require ownership, management, or admin.
+    """
+    if queue_id is None:
+        return Request.queue.has(await queue_visibility_where(db, caller_user_id))
+
+    queue = await db.get(Queue, id=queue_id)
+    if queue is None or not await can_read_queue(db, queue, caller_user_id):
+        return false()
+
+    return Request.queue_id == queue_id
 
 
 async def can_read_queue(

@@ -13,13 +13,13 @@ from sqlalchemy import select as sa_select
 
 from api.auth import api_key_info, bearer_info
 from api.pagination import build_pagination_response
-from api.utils import pop_auth_info
+from api.utils import exact_int_value, pop_auth_info
 
 if TYPE_CHECKING:
     from api.http_types import APIResponse
     from app.database import PostgresqlDB
     from app.redis_client import RedisClient
-from app.database.queue_access import queue_visibility_where
+from app.database.queue_access import queue_visibility_where, request_visibility_where
 from app.exceptions import (
     AllValuesNullError,
     DeepObjectValidationError,
@@ -132,8 +132,9 @@ async def search(**kwargs: Any) -> APIResponse:
         sorting_str = json.dumps(sq.sorting) if sq.sorting else ""
         filters_str = json.dumps(sq.filters) if sq.filters else ""
 
-        # Skip the cache for queues, since results depend on the caller's identity
-        # (owner/manager visibility) and not just the query parameters.
+        # Queue and request results depend on the caller's identity (queue visibility),
+        # not just the query parameters.
+        cacheable = sq.scope not in {Scope.QUEUES, Scope.REQUESTS}
         cached_result = (
             await cache.get(
                 scope=sq.scope,
@@ -143,7 +144,7 @@ async def search(**kwargs: Any) -> APIResponse:
                 limit=limit,
                 offset=offset,
             )
-            if sq.scope is not Scope.QUEUES
+            if cacheable
             else None
         )
 
@@ -159,6 +160,15 @@ async def search(**kwargs: Any) -> APIResponse:
 
             if sq.scope is Scope.QUEUES:
                 se.query = se.query.where(await queue_visibility_where(db, caller_user_id))
+            elif sq.scope is Scope.REQUESTS:
+                queue_id = exact_int_value(
+                    sq.filters.request.root.get("queue_id")
+                    if sq.filters and sq.filters.request
+                    else None
+                )
+                se.query = se.query.where(
+                    await request_visibility_where(db, caller_user_id, queue_id=queue_id)
+                )
 
             async with db.session() as session:
                 page = await se.search(session, limit=limit, offset=offset)
@@ -170,7 +180,7 @@ async def search(**kwargs: Any) -> APIResponse:
             if reversed_:
                 page_data.reverse()
 
-            if sq.scope is not Scope.QUEUES:
+            if cacheable:
                 cache_entry = {"data": page_data, "total": total}
                 await cache.set(
                     scope=sq.scope,

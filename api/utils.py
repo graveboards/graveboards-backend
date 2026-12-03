@@ -62,6 +62,23 @@ def prime_query_kwargs(kwargs: dict[str, Any], many: bool = False) -> None:
             kwargs["_" + key] = kwargs.pop(key)
 
 
+def exact_int_value(conditions: Any) -> int | None:
+    """Return the integer an exact ``eq`` condition pins to, if any.
+
+    Conditions arrive as plain dictionaries from deepObject query parameters or as
+    ``Conditions`` models from the search schema. Only a single exact value counts as
+    pinned; ranges and sets do not.
+    """
+    value = (
+        conditions.get("eq") if isinstance(conditions, dict) else getattr(conditions, "eq", None)
+    )
+
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+
+    return None
+
+
 def bleach_body(
     body: dict[str, Any],
     whitelisted_keys: Iterable[str] | None = None,

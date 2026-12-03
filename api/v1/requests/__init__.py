@@ -10,13 +10,14 @@ from structlog.contextvars import get_contextvars
 
 from api.decorators import api_query
 from api.grouping import grouped_response
-from api.utils import bleach_body, build_pydantic_include
+from api.utils import bleach_body, build_pydantic_include, exact_int_value
 
 if TYPE_CHECKING:
     from api.http_types import APIResponse
     from app.database import PostgresqlDB
 from app.database.enums import RoleName
 from app.database.models import ModelClass, Queue, Request
+from app.database.queue_access import request_visibility_where
 from app.database.roles import is_admin
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase1_runner import Phase1Runner
@@ -51,8 +52,9 @@ _METADATA_PROVIDERS = {
 logger = get_logger(__name__)
 
 
+@with_authenticated_user_id()
 @api_query(ModelClass.REQUEST, many=True)
-async def search(**_kwargs: Any) -> APIResponse:
+async def search(_caller_user_id: int | None = None, **kwargs: Any) -> APIResponse:
     """Search for queue requests.
 
     Returns:
@@ -60,11 +62,16 @@ async def search(**_kwargs: Any) -> APIResponse:
     """
     db: PostgresqlDB = request.state.db
 
-    grouped = await grouped_response(db, Request, RequestSchema, _kwargs)
+    queue_id = kwargs.get("queue_id")
+    if queue_id is None:
+        queue_id = exact_int_value((kwargs.get("_filters") or {}).get("queue_id"))
+    where = await request_visibility_where(db, _caller_user_id, queue_id=queue_id)
+
+    grouped = await grouped_response(db, Request, RequestSchema, kwargs, where=where)
     if grouped is not None:
         return grouped
 
-    requests = await db.get_many(Request, **_kwargs)
+    requests = await db.get_many(Request, _where=where, **kwargs)
 
     if not requests:
         return [], 200, {"Content-Type": "application/json"}
@@ -72,7 +79,7 @@ async def search(**_kwargs: Any) -> APIResponse:
     include = build_pydantic_include(
         obj=requests[0],
         include_schema=get_include_schema(ModelClass.REQUEST),
-        request_include=_kwargs.get("_include"),
+        request_include=kwargs.get("_include"),
     )
 
     requests_data = [
