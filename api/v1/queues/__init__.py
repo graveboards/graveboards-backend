@@ -8,6 +8,7 @@ from connexion import request
 from connexion.exceptions import Forbidden
 
 from api.decorators import api_query
+from api.grouping import grouped_response
 from api.utils import bleach_body, build_pydantic_include
 from app.database.enums import RoleName
 
@@ -42,10 +43,20 @@ async def search(_caller_user_id: int | None = None, **kwargs: Any) -> APIRespon
         Tuple of (queues data, status code, headers).
     """
     db: PostgresqlDB = request.state.db
+    visibility = await queue_visibility_where(db, _caller_user_id)
 
-    queues = await db.get_many(
-        Queue, _where=await queue_visibility_where(db, _caller_user_id), **kwargs
+    grouped = await grouped_response(
+        db,
+        Queue,
+        QueueSchema,
+        kwargs,
+        where=visibility,
+        transform=_filter_public_rules,
     )
+    if grouped is not None:
+        return grouped
+
+    queues = await db.get_many(Queue, _where=visibility, **kwargs)
 
     if not queues:
         return [], 200, {"Content-Type": "application/json"}

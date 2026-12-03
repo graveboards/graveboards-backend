@@ -9,6 +9,7 @@ from connexion import request
 from connexion.problem import problem
 
 from api.decorators import api_query
+from api.grouping import grouped_response
 from api.utils import build_pydantic_include
 from app.database.enums import RoleName
 from app.database.models import Beatmapset, ModelClass
@@ -35,6 +36,10 @@ async def search(**kwargs: Any) -> APIResponse:
         Tuple of (beatmapsets data, status code, headers).
     """
     db: PostgresqlDB = request.state.db
+
+    grouped = await grouped_response(db, Beatmapset, BeatmapsetSchema, kwargs)
+    if grouped is not None:
+        return grouped
 
     beatmapsets = await db.get_many(Beatmapset, **kwargs)
 
