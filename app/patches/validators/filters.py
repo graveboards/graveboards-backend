@@ -127,6 +127,9 @@ def validate_value(value: Any, schema: dict[str, Any], path: list[str]) -> None:
             for i, item in enumerate(value):
                 validate_value(item, items_schema, [*path, str(i)])
         case "string":
+            # The URI parser converts valid date-time leaves for the database driver.
+            if prop_format == "date-time" and isinstance(value, datetime):
+                return
             if not isinstance(value, str):
                 raise DeepObjectValidationError(
                     path, f"Expected string, got {type(value).__name__}"
