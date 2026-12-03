@@ -360,6 +360,23 @@ class ModelField(Enum):
         self.alias = alias
 
     @classmethod
+    def try_from_model_field_name(
+        cls, model_class: ModelClass[Any], field_name: str
+    ) -> ModelField | None:
+        """Resolve a model field from a ``ModelClass`` and field name, if one exists.
+
+        Supports alias resolution where defined.
+        """
+        for member in cls.__members__.values():
+            if model_class is member.model_class and (
+                field_name == member.field_name
+                or (member.is_aliased and field_name == member.alias)
+            ):
+                return member
+
+        return None
+
+    @classmethod
     def from_model_field_name(cls, model_class: ModelClass[Any], field_name: str) -> ModelField:
         """Resolve a model field from a ``ModelClass`` and field name.
 
@@ -380,12 +397,10 @@ class ModelField(Enum):
             ValueError:
                 If no matching field exists.
         """
-        for member in cls.__members__.values():
-            if model_class is member.model_class and (
-                field_name == member.field_name
-                or (member.is_aliased and field_name == member.alias)
-            ):
-                return member
+        member = cls.try_from_model_field_name(model_class, field_name)
+
+        if member is not None:
+            return member
 
         raise ValueError(
             f"No ModelField exists with model class '{model_class}' and field '{field_name}'"

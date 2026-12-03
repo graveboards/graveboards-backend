@@ -21,6 +21,7 @@ from app.database.models import (
 )
 from app.database.utils import extract_inner_types, get_filter_condition, resolve_annotation
 from app.search.datastructures import SearchTermsSchema
+from app.search.enums import ModelField
 from app.search.mappings import SCOPE_MODEL_MAPPING
 from app.utils import clamp
 
@@ -55,6 +56,16 @@ MODEL_SCOPE_MAPPING: dict[ModelClass[Any], Scope] = {
 
 
 class _R:
+    @staticmethod
+    def _resolve_query_attribute(model_class: ModelClass[Any], attr_name: str) -> Any:
+        """Resolve a query attribute, honoring public aliases from ``ModelField``."""
+        model_field = ModelField.try_from_model_field_name(model_class, attr_name)
+
+        if model_field is not None:
+            return model_field.target
+
+        return getattr(model_class.value, attr_name)
+
     @staticmethod
     async def _get_instance[M: Base](
         model_class: ModelClass[M],
@@ -565,11 +576,10 @@ class _R:
                 ) from None
 
             if prefix == model_name:
-                target_model = model
+                target_model_class = model_class
                 valid_target_fields = valid_fields
             elif joined_models is not None and prefix in joined_models:
-                target_model = joined_models[prefix]
-                target_model_class = ModelClass.from_model(target_model)
+                target_model_class = ModelClass.from_model(joined_models[prefix])
                 valid_target_fields = (
                     target_model_class.column_names | target_model_class.hybrid_property_names
                 )
@@ -578,12 +588,14 @@ class _R:
                     f"Sorting field '{field}' in item #{i} does not match model '{model_name}' or any joined model"
                 )
 
-            if attr_name not in valid_target_fields:
+            model_field = ModelField.try_from_model_field_name(target_model_class, attr_name)
+
+            if attr_name not in valid_target_fields and model_field is None:
                 raise ValueError(
                     f"Attribute '{attr_name}' in item #{i} is not a valid column or hybrid property of {prefix}"
                 )
 
-            attr = getattr(target_model, attr_name)
+            attr = _R._resolve_query_attribute(target_model_class, attr_name)
 
             if order not in ("asc", "desc"):
                 raise ValueError(
@@ -636,14 +648,16 @@ class _R:
 
             for attr_name, value in filters_.items():
                 path = f"{prefix}.{attr_name}" if prefix else attr_name
+                model_field = ModelField.try_from_model_field_name(parent_model_class, attr_name)
                 is_attribute = (
-                    attr_name
+                    model_field is not None
+                    or attr_name
                     in parent_model_class.column_names | parent_model_class.hybrid_property_names
                 )
                 is_relationship = attr_name in parent_model_class.relationship_names
 
                 if is_attribute:
-                    column = getattr(parent_model_class.value, attr_name)
+                    column = _R._resolve_query_attribute(parent_model_class, attr_name)
 
                     if not isinstance(value, dict):
                         operator = FilterOperator.EQ

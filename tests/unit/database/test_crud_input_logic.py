@@ -353,3 +353,52 @@ class TestReadStatementConstruction:
 
         assert "ORDER BY" in sql
         assert "snapshot_number DESC" not in sql
+
+
+class TestQueryAliasResolution:
+    """Regression tests for public filter/sort aliases on JSON-backed fields."""
+
+    @staticmethod
+    def _construct(model_class: ModelClass[Any], **kwargs: Any) -> str:
+        from app.database.crud.r import _R
+
+        select_stmt = _R._construct_stmt(model_class, **kwargs)
+        return str(select_stmt.compile(compile_kwargs={"literal_binds": True}))
+
+    def test_description_filter_uses_text_expression(self) -> None:
+        """Test the description alias filters the extracted text, not the JSON column."""
+        sql = self._construct(
+            ModelClass.BEATMAPSET_SNAPSHOT,
+            _filters={"description": {"eq": "x"}},
+        )
+
+        assert "->> 'description'" in sql
+        assert "beatmapset_snapshots.description =" not in sql
+
+    def test_description_sorting_uses_text_expression(self) -> None:
+        """Test the description alias sorts by the extracted text, not the JSON column."""
+        sql = self._construct(
+            ModelClass.BEATMAPSET_SNAPSHOT,
+            _sorting=[{"field": "BeatmapsetSnapshot.description", "order": "asc"}],
+        )
+
+        assert "->> 'description'" in sql
+        assert "ORDER BY beatmapset_snapshots.description" not in sql
+
+    def test_nested_description_filter_uses_text_expression(self) -> None:
+        """Test nested relationship filters resolve the description alias."""
+        sql = self._construct(
+            ModelClass.BEATMAPSET,
+            _filters={"snapshots": {"description": {"eq": "x"}}},
+        )
+
+        assert "->> 'description'" in sql
+
+    def test_non_aliased_filter_uses_column(self) -> None:
+        """Test fields without aliases still compile against their column."""
+        sql = self._construct(
+            ModelClass.BEATMAPSET_SNAPSHOT,
+            _filters={"title": {"eq": "x"}},
+        )
+
+        assert "beatmapset_snapshots.title = 'x'" in sql
