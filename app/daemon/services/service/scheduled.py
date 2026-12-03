@@ -22,9 +22,7 @@ from .job import JobLoadInstruction
 from .service import Service
 
 if TYPE_CHECKING:
-    from app.database import PostgresqlDB
     from app.observability.logging import Logger
-    from app.redis_client import RedisClient
 
 DEFAULT_JOB_CONCURRENCY = 5
 DEFAULT_JOB_INTERVAL_HOURS = 24.0
@@ -36,23 +34,20 @@ class ScheduledService(Service, ABC):
 
     This class handles:
         - Job scheduling via priority heap
-        - Redis pub/sub subscription
         - Automatic rescheduling
         - Concurrency limiting
 
-    Subclasses must define the ``LOGGER``, ``CHANNEL``, and optionally, ``JOB_NAME``
+    It is transport-agnostic: job sources and external dependencies belong in
+    subclasses. Subclasses must define the ``LOGGER`` and optionally ``JOB_NAME``
     and ``_should_reschedule`` class variables.
     """
 
     LOGGER: ClassVar[Logger | None] = None
-    CHANNEL: ClassVar[str | None] = None
     JOB_NAME: ClassVar[str] = "job"
     _should_reschedule: ClassVar[bool] = True
 
     def __init__(
         self,
-        rc: RedisClient,
-        db: PostgresqlDB,
         *,
         job_concurrency: int = DEFAULT_JOB_CONCURRENCY,
         job_interval_hours: float = DEFAULT_JOB_INTERVAL_HOURS,
@@ -61,11 +56,6 @@ class ScheduledService(Service, ABC):
         """Initialize the service.
 
         Args:
-            rc:
-                Redis client used for pub/sub coordination and distributed
-                synchronization.
-            db:
-                PostgreSQL database interface used for managing persistent data.
             job_concurrency:
                 Maximum number of job procedures allowed to run concurrently.
             job_interval_hours:
@@ -77,15 +67,9 @@ class ScheduledService(Service, ABC):
         """
         super().__init__()
 
-        if self.CHANNEL is None:
-            raise TypeError("Subclasses must define the CHANNEL class variable")
-
-        self._rc = rc
-        self._db = db
         self._job_semaphore = asyncio.Semaphore(job_concurrency)
         self._job_interval_hours = job_interval_hours
         self._job_distributed_spacing_seconds = job_distributed_spacing_seconds
-        self._pubsub = self._rc.pubsub()
         self._job_heap: list[tuple[datetime, int]] = []
         self._active_job_ids: set[int] = set()
         self._job_condition = asyncio.Condition()
@@ -93,24 +77,15 @@ class ScheduledService(Service, ABC):
     async def _on_start(self) -> None:
         """Set up the service.
 
-        Preloads scheduled jobs and register scheduler and subscriber service tasks.
+        Preloads scheduled jobs and registers the scheduler task.
         """
         await self._preload_jobs()
         await self.register_task("job_scheduler", self._job_scheduler, critical=True)
-        await self.register_task("job_subscriber", self._job_subscriber, critical=True)
-        assert self.CHANNEL is not None
-        await self._pubsub.subscribe(self.CHANNEL)
 
     async def _on_stop(self) -> None:
         """Notify tasks to stop."""
-        await self._pubsub.unsubscribe()
-
         async with self._job_condition:
             self._job_condition.notify_all()
-
-    async def _on_stopped(self) -> None:
-        """Perform final cleanup."""
-        await self._pubsub.close()
 
     async def _job_scheduler(self) -> None:
         """Continuously schedule and execute jobs.
@@ -142,45 +117,6 @@ class ScheduledService(Service, ABC):
             self.create_ephemeral_task(
                 self._handle_job(job_id, execution_time), name=f"{self.JOB_NAME}-{job_id}"
             )
-
-    async def _job_subscriber(self) -> None:
-        """Listen for and load new jobs via Redis pub/sub."""
-        async for message in self._pubsub.listen():
-            if self._stop_event.is_set():
-                break
-
-            if message["type"] != "message" or message["channel"] != self.CHANNEL:
-                continue
-
-            job_id = int(message["data"])
-
-            try:
-                instruction = await self._resolve_job_instruction(job_id)
-            except Exception:
-                self.logger.exception(
-                    f"{self.__class__.__name__}.{self._resolve_job_instruction.__name__} "
-                    f"raised for {job_id=}"
-                )
-                continue
-
-            self.logger.debug(
-                f"Received pub/sub message on {self.CHANNEL}: job_id={job_id}, "
-                f"instruction={instruction}, heap_size_before={len(self._job_heap)}"
-            )
-            async with self._job_condition:
-                await self._load_job(job_id, instruction=instruction)
-                self.logger.debug(
-                    f"Loaded job: {job_id}, heap_size_after={len(self._job_heap)}, "
-                    f"active_count={len(self._active_job_ids)}"
-                )
-                self._job_condition.notify()
-
-    async def _resolve_job_instruction(self, job_id: int) -> JobLoadInstruction | None:
-        """Execute before the job is loaded to provide instruction.
-
-        Subclasses can override to configure scheduling behavior of new jobs on a
-        case-by-case basis as they arrive from the subscriber.
-        """
 
     async def _preload_jobs(self) -> None:
         """Load jobs into the scheduler at startup.

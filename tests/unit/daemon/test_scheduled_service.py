@@ -11,7 +11,6 @@ class _ScheduledService(ScheduledService):
     """Minimal rescheduling service whose job body is supplied per test."""
 
     LOGGER = MagicMock()
-    CHANNEL = "test-channel"
     JOB_NAME = "test"
 
     async def _execute_job(self, job_id: int) -> None:
@@ -23,7 +22,7 @@ class TestScheduledService:
 
     @pytest.fixture
     def service(self) -> _ScheduledService:
-        service = _ScheduledService(MagicMock(), MagicMock())
+        service = _ScheduledService()
         service.job_body = AsyncMock()
         service.logger = MagicMock()
         return service

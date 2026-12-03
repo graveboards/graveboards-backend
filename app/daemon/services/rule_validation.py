@@ -31,8 +31,11 @@ from app.utils import aware_utcnow
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from app.database import PostgresqlDB
+    from app.redis_client import RedisClient
+
 from .decorators import auto_retry
-from .service import ScheduledService
+from .service import ChannelScheduledService
 from .service.job import JobLoadInstruction
 
 logger = get_logger(__name__)
@@ -45,7 +48,7 @@ _METADATA_PROVIDERS = {
 }
 
 
-class RuleValidationService(ScheduledService):
+class RuleValidationService(ChannelScheduledService):
     """Processes Tier 3 rule validations asynchronously.
 
     This service listens for validation tasks published to Redis and runs
@@ -58,6 +61,18 @@ class RuleValidationService(ScheduledService):
     CHANNEL: ClassVar[str] = ChannelName.QUEUE_REQUEST_VALIDATION_TASKS
     JOB_NAME: ClassVar[str] = "rule-validation"
     _should_reschedule: ClassVar[bool] = False
+
+    def __init__(self, rc: RedisClient, db: PostgresqlDB) -> None:
+        """Initialize the service.
+
+        Args:
+            rc:
+                Redis client used for pub/sub coordination.
+            db:
+                PostgreSQL database interface used for request persistence.
+        """
+        super().__init__(rc)
+        self._db = db
 
     @override
     async def _resolve_job_instruction(self, job_id: int) -> JobLoadInstruction | None:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import ClassVar, override
+from typing import TYPE_CHECKING, ClassVar, override
 
 from httpx import ConnectTimeout
 from structlog.contextvars import bind_contextvars, clear_contextvars
@@ -19,13 +19,17 @@ from app.redis_client.models import QueueRequestHandlerTask, QueueRequestValidat
 from app.utils import aware_utcnow
 
 from .decorators import auto_retry
-from .service import ScheduledService
+from .service import ChannelScheduledService
 from .service.job import JobLoadInstruction
+
+if TYPE_CHECKING:
+    from app.database import PostgresqlDB
+    from app.redis_client import RedisClient
 
 logger = get_logger(__name__)
 
 
-class QueueRequestHandler(ScheduledService):
+class QueueRequestHandler(ChannelScheduledService):
     """Asynchronously offload posting requests to queues.
 
     This service handles processing requests before they are added to queues. This
@@ -40,6 +44,18 @@ class QueueRequestHandler(ScheduledService):
     CHANNEL: ClassVar[str] = ChannelName.QUEUE_REQUEST_HANDLER_TASKS
     JOB_NAME: ClassVar[str] = "queue-request-handle"
     _should_reschedule: ClassVar[bool] = False
+
+    def __init__(self, rc: RedisClient, db: PostgresqlDB) -> None:
+        """Initialize the service.
+
+        Args:
+            rc:
+                Redis client used for pub/sub coordination.
+            db:
+                PostgreSQL database interface used for request persistence.
+        """
+        super().__init__(rc)
+        self._db = db
 
     @override
     async def _resolve_job_instruction(self, record_id: int) -> JobLoadInstruction | None:

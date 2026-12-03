@@ -11,7 +11,7 @@ from app.osu_api import OsuAPIClient
 from app.utils import aware_utcnow
 
 from .job import JobLoadInstruction
-from .scheduled import ScheduledService
+from .scheduled_channel import ChannelScheduledService
 
 if TYPE_CHECKING:
     from app.database import PostgresqlDB
@@ -26,7 +26,7 @@ DEFAULT_PENDING_RECORD_TIMEOUT_SECONDS = 60.0
 DEFAULT_FALLBACK_DELAY_HOURS = 24.0
 
 
-class ScheduledFetcherService(ScheduledService, ABC):
+class ScheduledFetcherService(ChannelScheduledService, ABC):
     """Base class for services that fetch and synchronize entities.
 
     This class handles:
@@ -80,7 +80,6 @@ class ScheduledFetcherService(ScheduledService, ABC):
         """
         super().__init__(
             rc,
-            db,
             job_concurrency=fetch_concurrency,
             job_interval_hours=fetch_interval_hours,
             job_distributed_spacing_seconds=fetch_distributed_spacing_seconds,
