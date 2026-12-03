@@ -241,7 +241,9 @@ class ScheduledService(Service, ABC):
         )
 
         if reschedule:
-            next_execution_time = aware_utcnow() + timedelta(hours=self._job_interval_hours)
+            next_execution_time = aware_utcnow() + timedelta(
+                hours=self._get_reschedule_delay_hours(job_id)
+            )
 
             async with self._job_condition:
                 heapq.heappush(self._job_heap, (next_execution_time, job_id))
@@ -304,6 +306,14 @@ class ScheduledService(Service, ABC):
                 Identifier of the job.
         """
         ...
+
+    def _get_reschedule_delay_hours(self, _job_id: int) -> float:
+        """Return the delay before the next execution of a job.
+
+        Subclasses can override this to retry a specific job sooner than the
+        service's normal interval.
+        """
+        return self._job_interval_hours
 
     def _get_latest_execution_time(self) -> datetime:
         if not self._job_heap:

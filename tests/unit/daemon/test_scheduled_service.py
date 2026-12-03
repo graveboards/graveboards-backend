@@ -27,6 +27,10 @@ class TestScheduledService:
         service.logger = MagicMock()
         return service
 
+    def test_reschedule_delay_defaults_to_interval(self, service: _ScheduledService) -> None:
+        """Test that jobs reschedule at the service interval by default."""
+        assert service._get_reschedule_delay_hours(7) == service._job_interval_hours
+
     async def test_failed_job_is_rescheduled(self, service: _ScheduledService) -> None:
         """Test that a failing job stays in the queue for another attempt."""
         service.job_body.side_effect = RuntimeError("transient")

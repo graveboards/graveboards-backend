@@ -27,6 +27,7 @@ if TYPE_CHECKING:
     from app.redis_client import RedisClient
 
 DEFAULT_SWEEP_INTERVAL_HOURS = 6.0
+DEFAULT_LOCK_RETRY_HOURS = 5 / 60
 
 _SWEEP_JOB_ID = 0  # global sweep, not backed by a task record
 _LOCK_EXPIRY_SECONDS = 3600
@@ -73,6 +74,7 @@ class RankedMapSweeper(ScheduledService):
         super().__init__(job_concurrency=1, job_interval_hours=interval_hours)
         self._rc = rc
         self._db = db
+        self._lock_contended = False
 
     @override
     async def _preload_jobs(self) -> None:
@@ -89,6 +91,8 @@ class RankedMapSweeper(ScheduledService):
     @auto_retry(retry_exceptions=(ConnectTimeout,))
     async def _execute_job(self, _job_id: int) -> None:
         """Run one sweep under a distributed lock."""
+        self._lock_contended = False
+
         try:
             async with self._rc.lock_ctx(
                 _SWEEP_LOCK_KEY,
@@ -96,13 +100,17 @@ class RankedMapSweeper(ScheduledService):
                 timeout=0.1,
             ):
                 await self._sweep()
+                await self._rc.set(_LAST_RUN_KEY, aware_utcnow().isoformat())
         except RedisLockTimeoutError:
+            self._lock_contended = True
             self.logger.info("Skipping ranked map sweep: another instance holds the lock")
 
     @override
-    async def _on_job_success(self, _job_id: int) -> None:
-        """Record the last successful sweep time."""
-        await self._rc.set(_LAST_RUN_KEY, aware_utcnow().isoformat())
+    def _get_reschedule_delay_hours(self, _job_id: int) -> float:
+        """Retry soon after lock contention instead of waiting a full interval."""
+        if self._lock_contended:
+            return DEFAULT_LOCK_RETRY_HOURS
+        return super()._get_reschedule_delay_hours(_job_id)
 
     async def _sweep(self) -> None:
         """Check pending beatmapsets and reject the ones that are already ranked."""

@@ -5,7 +5,10 @@ import httpx
 import pytest
 from sqlalchemy.dialects import postgresql
 
-from app.daemon.services.ranked_map_sweeper import RankedMapSweeper
+from app.daemon.services.ranked_map_sweeper import (
+    DEFAULT_LOCK_RETRY_HOURS,
+    RankedMapSweeper,
+)
 from app.exceptions import RedisLockTimeoutError
 from app.redis_client import Namespace
 
@@ -69,10 +72,13 @@ class TestRankedMapSweeper:
         assert args[0] == [1, 2]
         assert "status: ranked" in args[1]
 
-    async def test_sweep_skips_http_errors(self, service: RankedMapSweeper) -> None:
+    @pytest.mark.parametrize("status_code", [404, 500])
+    async def test_sweep_skips_http_errors(
+        self, service: RankedMapSweeper, status_code: int
+    ) -> None:
         service._get_pending_requests = AsyncMock(return_value=[(1, 100)])
         service._reject_requests = AsyncMock()
-        osu_client = self._osu_client(side_effect=self._http_status_error(404))
+        osu_client = self._osu_client(side_effect=self._http_status_error(status_code))
 
         with patch(
             "app.daemon.services.ranked_map_sweeper.OsuAPIClient",
@@ -81,6 +87,48 @@ class TestRankedMapSweeper:
             await service._sweep()
 
         service._reject_requests.assert_not_awaited()
+
+    async def test_sweep_skips_read_timeouts(self, service: RankedMapSweeper) -> None:
+        service._get_pending_requests = AsyncMock(return_value=[(1, 100)])
+        service._reject_requests = AsyncMock()
+        osu_client = self._osu_client(side_effect=httpx.ReadTimeout("timed out"))
+
+        with patch(
+            "app.daemon.services.ranked_map_sweeper.OsuAPIClient",
+            return_value=osu_client,
+        ):
+            await service._sweep()
+
+        service._reject_requests.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        ("ranked", "rejected"),
+        [
+            (1, True),  # ranked
+            (2, True),  # approved
+            (4, True),  # loved
+            (3, False),  # qualified
+            (0, False),  # pending
+            (-1, False),  # wip
+        ],
+    )
+    async def test_sweep_status_filter(
+        self, service: RankedMapSweeper, ranked: int, rejected: bool
+    ) -> None:
+        service._get_pending_requests = AsyncMock(return_value=[(1, 100)])
+        service._reject_requests = AsyncMock(return_value=1)
+        osu_client = self._osu_client(return_value={"ranked": ranked, "status": "test"})
+
+        with patch(
+            "app.daemon.services.ranked_map_sweeper.OsuAPIClient",
+            return_value=osu_client,
+        ):
+            await service._sweep()
+
+        if rejected:
+            service._reject_requests.assert_awaited_once()
+        else:
+            service._reject_requests.assert_not_awaited()
 
     async def test_sweep_noops_without_pending_requests(self, service: RankedMapSweeper) -> None:
         service._get_pending_requests = AsyncMock(return_value=[])
@@ -111,11 +159,17 @@ class TestRankedMapSweeper:
         instruction = service._load_job.await_args.kwargs["instruction"]
         assert instruction.last_execution == last_run
 
-    async def test_on_job_success_stores_last_run(self, service: RankedMapSweeper) -> None:
+    async def test_execute_job_stores_last_run_after_sweep(self, service: RankedMapSweeper) -> None:
+        lock_ctx = MagicMock()
+        lock_ctx.__aenter__ = AsyncMock(return_value=None)
+        lock_ctx.__aexit__ = AsyncMock(return_value=False)
+        service._rc.lock_ctx = MagicMock(return_value=lock_ctx)
         service._rc.set = AsyncMock()
+        service._sweep = AsyncMock()
 
-        await service._on_job_success(0)
+        await service._execute_job(0)
 
+        service._sweep.assert_awaited_once()
         key, value = service._rc.set.await_args.args
         assert key == Namespace.RANKED_MAP_SWEEPER_LAST_RUN.value
         assert datetime.fromisoformat(value) is not None
@@ -129,17 +183,21 @@ class TestRankedMapSweeper:
         )
         lock_ctx.__aexit__ = AsyncMock(return_value=False)
         service._rc.lock_ctx = MagicMock(return_value=lock_ctx)
+        service._rc.set = AsyncMock()
         service._sweep = AsyncMock()
 
         await service._execute_job(0)
 
         service._sweep.assert_not_awaited()
+        service._rc.set.assert_not_awaited()
+        assert service._get_reschedule_delay_hours(0) == DEFAULT_LOCK_RETRY_HOURS
 
     async def test_execute_job_runs_sweep_under_lock(self, service: RankedMapSweeper) -> None:
         lock_ctx = MagicMock()
         lock_ctx.__aenter__ = AsyncMock(return_value=None)
         lock_ctx.__aexit__ = AsyncMock(return_value=False)
         service._rc.lock_ctx = MagicMock(return_value=lock_ctx)
+        service._rc.set = AsyncMock()
         service._sweep = AsyncMock()
 
         await service._execute_job(0)
