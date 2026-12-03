@@ -20,18 +20,7 @@ Beatmapsets:
             - $ref: "../parameters/query/reversed.yaml#/Reversed"
         responses:
             200:
-                description: Resource page, or group metadata when group_by is set without group_key
-                headers:
-                    X-Total-Count:
-                        schema: {type: integer}
-                content:
-                    application/json:
-                        schema:
-                            oneOf:
-                                - type: array
-                                  items:
-                                      $ref: "../schemas/beatmapset.yaml#/Beatmapset"
-                                - $ref: "../schemas/resource_groups.yaml#/ResourceGroups"
+                $ref: "../responses/200/beatmapset.yaml#/BeatmapsetResultsOrGroups"
             400:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
 
@@ -146,18 +135,7 @@ BeatmapsetListings:
             - $ref: "../parameters/query/reversed.yaml#/Reversed"
         responses:
             200:
-                description: Resource page, or group metadata when group_by is set without group_key
-                headers:
-                    X-Total-Count:
-                        schema: {type: integer}
-                content:
-                    application/json:
-                        schema:
-                            oneOf:
-                                - type: array
-                                  items:
-                                      $ref: "../schemas/beatmapset_snapshot.yaml#/BeatmapsetSnapshot"
-                                - $ref: "../schemas/resource_groups.yaml#/ResourceGroups"
+                $ref: "../responses/200/beatmapset_snapshot.yaml#/BeatmapsetSnapshotResultsOrGroups"
             400:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
 

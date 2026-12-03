@@ -7,6 +7,20 @@ UserResults:
                 items:
                     $ref: "../../schemas/user.yaml#/User"
 
+UserResultsOrGroups:
+    description: Resource page, or group metadata when group_by is set without group_key
+    headers:
+        X-Total-Count:
+            schema: {type: integer}
+    content:
+        application/json:
+            schema:
+                oneOf:
+                    - type: array
+                      items:
+                          $ref: "../../schemas/user.yaml#/User"
+                    - $ref: "../../schemas/resource_groups.yaml#/ResourceGroups"
+
 UserResult:
     description: User
     content:
