@@ -34,6 +34,7 @@ class ModelField(Enum):
     Prevents arbitrary field access and enforces a strict, allow-listed query surface.
     """
 
+    PROFILE__USER_ID = "user_id", ModelClass.PROFILE, Profile.user_id
     PROFILE__AVATAR_URL = "avatar_url", ModelClass.PROFILE, Profile.avatar_url
     PROFILE__USERNAME = "username", ModelClass.PROFILE, Profile.username
     PROFILE__COUNTRY_CODE = "country_code", ModelClass.PROFILE, Profile.country_code
@@ -501,3 +502,5 @@ class ModelFieldId(IntEnum):
     REQUEST__CREATED_AT = auto()
     REQUEST__UPDATED_AT = auto()
     REQUEST__STATUS = auto()
+    # Appended so that the identifiers above keep their serialized values.
+    PROFILE__USER_ID = auto()

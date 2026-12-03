@@ -5,6 +5,8 @@ ProfileFilter:
     type: object
     additionalProperties: false
     properties: # TODO: Add other columns
+        user_id:
+            $ref: "./fields/index.yaml#/IntegerField"
         username:
             $ref: "./fields/index.yaml#/UsernameField"
         country_code:
