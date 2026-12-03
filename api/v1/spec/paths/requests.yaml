@@ -109,8 +109,9 @@ RequestById:
               in: query
               required: false
               description: >-
-                  The status the caller saw. If the request has moved on since, nothing
-                  changes and 409 is returned.
+                  The status the caller saw. If the request has since moved to a status
+                  other than this or the requested one, nothing changes and 409 is returned.
+                  Asking for the status it already has succeeds without a change.
               schema:
                   $ref: "../schemas/sub_schemas/request_status.yaml#/RequestStatus"
         requestBody:
