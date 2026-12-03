@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from app.database import PostgresqlDB
 from app.database.enums import RoleName
 from app.database.models import ModelClass, Queue, Request
-from app.database.queue_access import request_visibility_where
+from app.database.queue_access import can_read_queue, request_visibility_where
 from app.database.roles import is_admin
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase1_runner import Phase1Runner
@@ -136,7 +136,7 @@ async def post(
     queue_id = body["queue_id"]
     queue = await db.get(Queue, id=queue_id)
 
-    if not queue:
+    if not queue or not await can_read_queue(db, queue, _caller_user_id):
         raise NotFound(f"The queue with ID '{queue_id}' not found")
 
     if not queue.is_open:
