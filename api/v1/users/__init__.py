@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from connexion import request
 
 from api.decorators import api_query
+from api.grouping import grouped_response
 from api.utils import bleach_body, build_pydantic_include
 from app.database.enums import RoleName
 from app.database.models import ModelClass, User
@@ -34,6 +35,10 @@ async def search(**_kwargs: Any) -> APIResponse:
         Tuple of (users data, status code, headers).
     """
     db: PostgresqlDB = request.state.db
+
+    grouped = await grouped_response(db, User, UserSchema, _kwargs)
+    if grouped is not None:
+        return grouped
 
     users = await db.get_many(User, **_kwargs)
 

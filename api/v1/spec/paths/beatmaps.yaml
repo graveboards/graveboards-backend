@@ -4,6 +4,10 @@ Beatmaps:
         tags:
             - Beatmaps
         parameters:
+            - $ref: "../parameters/query/grouping.yaml#/GroupBy"
+            - $ref: "../parameters/query/grouping.yaml#/GroupKey"
+            - $ref: "../parameters/query/grouping.yaml#/GroupTimezone"
+            - $ref: "../parameters/query/grouping.yaml#/GroupReference"
             - $ref: "../parameters/query/search.yaml#/SearchString"
             - $ref: "../parameters/query/search.yaml#/SearchMode"
             - $ref: "../parameters/query/search.yaml#/SearchRelevance"
@@ -15,7 +19,18 @@ Beatmaps:
             - $ref: "../parameters/query/reversed.yaml#/Reversed"
         responses:
             200:
-                $ref: "../responses/200/beatmap.yaml#/BeatmapResults"
+                description: Resource page, or group metadata when group_by is set without group_key
+                headers:
+                    X-Total-Count:
+                        schema: {type: integer}
+                content:
+                    application/json:
+                        schema:
+                            oneOf:
+                                - type: array
+                                  items:
+                                      $ref: "../schemas/beatmap.yaml#/Beatmap"
+                                - $ref: "../schemas/resource_groups.yaml#/ResourceGroups"
             400:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
 
@@ -190,6 +205,10 @@ BeatmapListings:
         tags:
             - Beatmaps
         parameters:
+            - $ref: "../parameters/query/grouping.yaml#/GroupBy"
+            - $ref: "../parameters/query/grouping.yaml#/GroupKey"
+            - $ref: "../parameters/query/grouping.yaml#/GroupTimezone"
+            - $ref: "../parameters/query/grouping.yaml#/GroupReference"
             - $ref: "../parameters/query/search.yaml#/SearchString"
             - $ref: "../parameters/query/search.yaml#/SearchMode"
             - $ref: "../parameters/query/search.yaml#/SearchRelevance"
@@ -201,7 +220,18 @@ BeatmapListings:
             - $ref: "../parameters/query/reversed.yaml#/Reversed"
         responses:
             200:
-                $ref: "../responses/200/beatmap_snapshot.yaml#/BeatmapSnapshotResults"
+                description: Resource page, or group metadata when group_by is set without group_key
+                headers:
+                    X-Total-Count:
+                        schema: {type: integer}
+                content:
+                    application/json:
+                        schema:
+                            oneOf:
+                                - type: array
+                                  items:
+                                      $ref: "../schemas/beatmap_snapshot.yaml#/BeatmapSnapshot"
+                                - $ref: "../schemas/resource_groups.yaml#/ResourceGroups"
             400:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
 

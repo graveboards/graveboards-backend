@@ -1,0 +1,18 @@
+ResourceGroups:
+    type: object
+    required: [groups, totalGroups, totalItems, reference, timeZone]
+    properties:
+        groups:
+            type: array
+            items:
+                type: object
+                required: [key, label, count]
+                properties:
+                    key: {type: string, nullable: true}
+                    label: {type: string}
+                    rank: {type: integer, nullable: true}
+                    count: {type: integer, minimum: 0}
+        totalGroups: {type: integer, minimum: 0}
+        totalItems: {type: integer, minimum: 0}
+        reference: {type: string}
+        timeZone: {type: string}

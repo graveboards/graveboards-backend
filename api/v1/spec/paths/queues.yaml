@@ -7,6 +7,10 @@ Queues:
             - BearerAuth: []
             - ApiKeyAuth: []
         parameters:
+            - $ref: "../parameters/query/grouping.yaml#/GroupBy"
+            - $ref: "../parameters/query/grouping.yaml#/GroupKey"
+            - $ref: "../parameters/query/grouping.yaml#/GroupTimezone"
+            - $ref: "../parameters/query/grouping.yaml#/GroupReference"
             - $ref: "../parameters/query/user.yaml#/UserId"
             - $ref: "../parameters/query/queue.yaml#/IsOpen"
             - $ref: "../parameters/query/search.yaml#/SearchString"
@@ -20,7 +24,18 @@ Queues:
             - $ref: "../parameters/query/reversed.yaml#/Reversed"
         responses:
             200:
-                $ref: "../responses/200/queue.yaml#/QueueResults"
+                description: Resource page, or group metadata when group_by is set without group_key
+                headers:
+                    X-Total-Count:
+                        schema: {type: integer}
+                content:
+                    application/json:
+                        schema:
+                            oneOf:
+                                - type: array
+                                  items:
+                                      $ref: "../schemas/queue.yaml#/Queue"
+                                - $ref: "../schemas/resource_groups.yaml#/ResourceGroups"
             400:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
             401:

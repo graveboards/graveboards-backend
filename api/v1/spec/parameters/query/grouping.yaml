@@ -1,0 +1,20 @@
+GroupBy:
+    name: group_by
+    in: query
+    description: Grouping identifier supported by this resource. Without group_key returns paginated group metadata for the full filtered set.
+    schema: {type: string, maxLength: 64}
+GroupKey:
+    name: group_key
+    in: query
+    description: JSON string or null identifying one group. Returns a normal resource page with X-Total-Count for that group.
+    schema: {type: string, maxLength: 2048}
+GroupTimezone:
+    name: group_timezone
+    in: query
+    description: IANA time zone for calendar-day buckets.
+    schema: {type: string, default: UTC, maxLength: 100}
+GroupReference:
+    name: group_reference
+    in: query
+    description: Fixed reference instant for consistent date buckets while paging.
+    schema: {type: string, maxLength: 64}

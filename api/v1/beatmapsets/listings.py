@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from connexion import request
 
 from api.decorators import api_query
+from api.grouping import grouped_response
 from api.utils import build_pydantic_include
 from app.database.models import BeatmapsetListing, BeatmapsetSnapshot, ModelClass
 
@@ -27,6 +28,16 @@ async def search(**kwargs: Any) -> APIResponse:
         Tuple of (snapshots data, status code, headers).
     """
     db: PostgresqlDB = request.state.db
+
+    grouped = await grouped_response(
+        db,
+        BeatmapsetSnapshot,
+        BeatmapsetSnapshotSchema,
+        kwargs,
+        join=(BeatmapsetListing, BeatmapsetListing.beatmapset_snapshot_id == BeatmapsetSnapshot.id),
+    )
+    if grouped is not None:
+        return grouped
 
     beatmapset_snapshots = await db.get_many(
         BeatmapsetSnapshot,

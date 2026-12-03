@@ -9,6 +9,7 @@ from connexion.exceptions import Forbidden
 from structlog.contextvars import get_contextvars
 
 from api.decorators import api_query
+from api.grouping import grouped_response
 from api.utils import bleach_body, build_pydantic_include
 
 if TYPE_CHECKING:
@@ -58,6 +59,10 @@ async def search(**_kwargs: Any) -> APIResponse:
         Tuple of (requests data, status code, headers).
     """
     db: PostgresqlDB = request.state.db
+
+    grouped = await grouped_response(db, Request, RequestSchema, _kwargs)
+    if grouped is not None:
+        return grouped
 
     requests = await db.get_many(Request, **_kwargs)
 
