@@ -114,12 +114,6 @@ async def grouped_response(
         )
         group_condition = expression.key.is_(None) if key is None else expression.key == key
         query_kwargs["_where"] = [*scope_clauses, group_condition]
-        sorting = list(query_kwargs.get("_sorting") or [])
-        id_field = f"{model.__name__}.id"
-        if not any(item["field"] == id_field for item in sorting):
-            sorting.append({"field": id_field, "order": "asc"})
-        if query_kwargs.get("_sorting") is not None or not query_kwargs.get("_search_relevance"):
-            query_kwargs["_sorting"] = sorting
         rows = await db.get_many(model, **query_kwargs)
         async with db.session() as session:
             total = await session.scalar(select(func.count()).select_from(member_ids.subquery()))
