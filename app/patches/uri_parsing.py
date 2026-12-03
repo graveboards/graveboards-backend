@@ -394,12 +394,12 @@ class OpenAPIURIParserPatched(OpenAPIURIParser):
                     case "integer":
                         return int(data)
                     case "number":
-                        parsed = float(data)
-                        return parsed if math.isfinite(parsed) else data
+                        parsed_number = float(data)
+                        return parsed_number if math.isfinite(parsed_number) else data
                     case "string":
                         if schema.get("format") == "date-time":
-                            parsed = datetime.fromisoformat(data.replace("Z", "+00:00"))
-                            return parsed if parsed.tzinfo is not None else data
+                            parsed_datetime = datetime.fromisoformat(data.replace("Z", "+00:00"))
+                            return parsed_datetime if parsed_datetime.tzinfo is not None else data
             except ValueError:
                 pass
             return data
