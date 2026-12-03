@@ -35,7 +35,7 @@ def api_query(
 
     Ensures:
         - Handler is async
-        - Auth info is stripped from kwargs
+        - Auth and request context are stripped from kwargs
         - Query parameters are normalized for DB layer
 
     Args:
@@ -57,6 +57,8 @@ def api_query(
         @wraps(func)
         async def wrapper(*args: P.args, **kwargs: P.kwargs) -> T:
             auth_info = pop_auth_info(kwargs)
+            # Connexion injects the request object into **kwargs; it is not a query filter.
+            kwargs.pop("request", None)
             prime_query_kwargs(kwargs, many=many)
 
             if getattr(func, "__security_authorization__", False):

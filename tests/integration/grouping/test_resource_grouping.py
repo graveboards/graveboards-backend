@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import insert, select
 
 from api.grouping import grouped_response
@@ -13,6 +14,7 @@ from app.database.grouping import grouping_expression
 from app.database.models import (
     Beatmap,
     Beatmapset,
+    BeatmapsetListing,
     BeatmapsetSnapshot,
     BeatmapSnapshot,
     ModelClass,
@@ -22,6 +24,7 @@ from app.database.models import (
     User,
 )
 from app.database.schemas import BeatmapsetSchema, QueueSchema, RequestSchema
+from app.test_app import create_test_app
 from tests._helpers.data import full_beatmapset_dict
 from tests._helpers.mocks import MockSession
 
@@ -369,3 +372,74 @@ async def test_every_grouping_executes_valid_postgresql(db_session, resources, m
             expression.rank.label("rank"),
         )
     )
+
+
+@pytest.mark.asyncio
+async def test_grouped_endpoints_through_connexion(db_session, resources):
+    async def get_many(model, **kwargs):
+        return await _R._get_instances(ModelClass.from_model(model), db_session, **kwargs)
+
+    db = SimpleNamespace(session=MockSession(db_session), get_many=get_many)
+    app = create_test_app(mock_db=db)
+
+    async def app_with_state(scope, receive, send):
+        scope.setdefault("state", {})
+        await app(scope, receive, send)
+
+    await db_session.execute(
+        insert(BeatmapsetListing).values(beatmapset_id=10, beatmapset_snapshot_id=101)
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app_with_state), base_url="http://test"
+    ) as client:
+        plain = await client.get("/api/v1/beatmapsets")
+        assert plain.status_code == 200
+        assert len(plain.json()) == 5
+
+        headings = await client.get("/api/v1/beatmapsets", params={"group_by": "status"})
+        assert headings.status_code == 200
+        body = headings.json()
+        assert body["total_items"] == 5
+        assert body["total_groups"] == 1
+        assert body["groups"] == [{"key": "ranked", "label": "Ranked", "rank": 4, "count": 5}]
+
+        members = await client.get(
+            "/api/v1/beatmapsets",
+            params={"group_by": "status", "group_key": '"ranked"'},
+        )
+        assert members.status_code == 200
+        assert len(members.json()) == 5
+        assert members.headers["X-Total-Count"] == "5"
+
+        null_members = await client.get(
+            "/api/v1/beatmapsets",
+            params={"group_by": "status", "group_key": "null"},
+        )
+        assert null_members.status_code == 200
+        assert null_members.json() == []
+        assert null_members.headers["X-Total-Count"] == "0"
+
+        empty_key = await client.get(
+            "/api/v1/beatmapsets",
+            params={"group_by": "status", "group_key": ""},
+        )
+        assert empty_key.status_code == 400
+
+        repeated_key = await client.get(
+            "/api/v1/beatmapsets",
+            params=[
+                ("group_by", "status"),
+                ("group_key", '"ranked"'),
+                ("group_key", '"pending"'),
+            ],
+        )
+        assert repeated_key.status_code == 400
+
+        listing = await client.get("/api/v1/beatmapsets/listings", params={"group_by": "status"})
+        assert listing.status_code == 200
+        listing_body = listing.json()
+        assert listing_body["total_items"] == 1
+        assert listing_body["groups"] == [
+            {"key": "ranked", "label": "Ranked", "rank": 4, "count": 1}
+        ]
