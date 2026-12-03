@@ -5,6 +5,8 @@ BeatmapSnapshotFilter:
     type: object
     additionalProperties: false
     properties: # TODO: Add other relationships
+        user_id:
+            $ref: "./fields/index.yaml#/IntegerField"
         accuracy:
             $ref: "./fields/index.yaml#/FloatField"
         ar:

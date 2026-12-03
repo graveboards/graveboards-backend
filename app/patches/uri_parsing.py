@@ -323,68 +323,61 @@ class OpenAPIURIParserPatched(OpenAPIURIParser):
 
     @staticmethod
     def coerce_filters(
-        _param: dict[str, Any],
-        value: list[str],
+        param: dict[str, Any],
+        value: Any,
         _parameter_type: str,
         _parameter_name: str | None = None,
-    ) -> str | bool | datetime | float | int:
-        """Recursively coerce deep-object filter parameters.
+    ) -> Any:
+        """Coerce filter leaves using their declared OpenAPI types.
 
-        Supports:
-            - Primitive casting for condition values
-            - Nested relationship filter objects
-            - Preservation of condition mappings
-
-        Args:
-            param:
-                Parameter definition or schema.
-            value:
-                Raw filters value.
-            parameter_type:
-                Location context (unused but required).
-            parameter_name:
-                Parameter name (optional).
-
-        Returns:
-        -------
-            Coerced filters structure matching schema shape.
+        Text that resembles a number, boolean, or date must remain text. Date-time
+        fields become datetime objects for the SQL driver; invalid input stays
+        unchanged so the parameter validator can report its field path.
         """
 
-        def cast(data: str) -> str | bool | datetime | float | int:
-            if isinstance(data, str):
-                lower = data.lower()
-
-                if lower == "true":
-                    return True
-                if lower == "false":
-                    return False
-
-                try:
-                    return datetime.fromisoformat(data.replace("Z", "+00:00"))
-                except ValueError:
-                    pass
-
-                try:
-                    if "." in data:
-                        return float(data)
-                    return int(data)
-                except ValueError:
-                    pass
-
-                return data
+        def cast(data: Any, schema: dict[str, Any]) -> Any:
+            if "oneOf" in schema:
+                shape = (
+                    "object"
+                    if isinstance(data, dict)
+                    else "array"
+                    if isinstance(data, list)
+                    else None
+                )
+                schema = next(
+                    (
+                        branch
+                        for branch in schema["oneOf"]
+                        if branch.get("type") == shape
+                        or (shape is None and branch.get("type") not in {"object", "array", "null"})
+                    ),
+                    {},
+                )
 
             if isinstance(data, dict):
-                return {k: cast(v) for k, v in data.items()}
-
+                properties = schema.get("properties", {})
+                return {key: cast(item, properties.get(key, {})) for key, item in data.items()}
             if isinstance(data, list):
-                return [cast(v) for v in data]
+                return [cast(item, schema.get("items", {})) for item in data]
+            if not isinstance(data, str):
+                return data
 
+            try:
+                match schema.get("type"):
+                    case "boolean":
+                        if data.lower() in {"true", "false"}:
+                            return data.lower() == "true"
+                    case "integer":
+                        return int(data)
+                    case "number":
+                        return float(data)
+                    case "string":
+                        if schema.get("format") == "date-time":
+                            return datetime.fromisoformat(data.replace("Z", "+00:00"))
+            except ValueError:
+                pass
             return data
 
-        if isinstance(value, list):
-            if len(value) == 1:
-                return cast(value[0])
-
-            return cast(", ".join(value))
-
-        return cast(value)
+        if isinstance(value, list) and len(value) == 1:
+            value = value[0]
+        return cast(value, param.get("schema", param))
