@@ -7,10 +7,11 @@ from datetime import datetime
 from typing import TYPE_CHECKING, ClassVar, override
 
 from httpx import ConnectTimeout, HTTPStatusError, ReadTimeout
-from sqlalchemy import select, update
+from sqlalchemy import select
 
 from app.database.enums import RequestStatus
 from app.database.models import Queue, Request
+from app.database.request_status import transition_requests
 from app.exceptions import RedisLockTimeoutError
 from app.observability.logging import Logger, get_logger
 from app.osu_api import OsuAPIClient
@@ -189,23 +190,17 @@ class RankedMapSweeper(ScheduledService):
 
     async def _reject_requests(self, request_ids: list[int], reason: str) -> int:
         """Reject requests that are still pending; return the number updated."""
-        stmt = (
-            update(Request)
-            .where(
-                Request.id.in_(request_ids),
-                Request.status == RequestStatus.PENDING,
-            )
-            .values(
-                status=RequestStatus.REJECTED,
-                rejection_reason=reason,
-                updated_at=aware_utcnow(),
-            )
-        )
-
         async with self._db.session() as session:
-            result = await session.execute(stmt)
+            rejected = await transition_requests(
+                session,
+                request_ids,
+                from_status=RequestStatus.PENDING,
+                to_status=RequestStatus.REJECTED,
+                actor_user_id=None,
+                rejection_reason=reason,
+            )
 
-        return int(result.rowcount or 0)
+        return len(rejected)
 
     async def _get_last_run(self) -> datetime | None:
         """Read the last successful sweep time from Redis."""

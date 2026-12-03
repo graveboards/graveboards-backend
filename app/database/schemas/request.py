@@ -34,6 +34,7 @@ class RequestSchema(BaseModel, BaseModelExtra):
     updated_at: datetime | None = None
     status: RequestStatusIntLiteral | None = None
     rejection_reason: str | None = None
+    status_changed_by_user_id: int | None = None
 
     beatmapset_snapshot: BeatmapsetSnapshotSchema | None = None
     user_profile: ProfileSchema | None = None

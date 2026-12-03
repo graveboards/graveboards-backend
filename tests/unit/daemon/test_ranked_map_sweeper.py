@@ -227,7 +227,7 @@ class TestRankedMapSweeper:
     async def test_reject_requests_only_updates_pending(self, service: RankedMapSweeper) -> None:
         session = MagicMock()
         result = MagicMock()
-        result.rowcount = 2
+        result.scalars.return_value.all.return_value = [1, 2]
         session.execute = AsyncMock(return_value=result)
         service._db.session = MagicMock(return_value=_AsyncSessionContext(session))
 

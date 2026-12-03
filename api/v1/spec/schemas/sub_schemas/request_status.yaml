@@ -2,11 +2,21 @@ RequestStatus:
     description: >
         ### The status of the request
         
+        * -2 = Cancelled
         * -1 = Rejected
         * 0 = Pending
         * 1 = Accepted
+        * 2 = Modded
+        * 3 = Nominated
+        * 4 = Ranked
+        * 5 = On Hold
     type: integer
     enum:
+        - -2
         - -1
         - 0
         - 1
+        - 2
+        - 3
+        - 4
+        - 5

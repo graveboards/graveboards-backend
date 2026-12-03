@@ -118,6 +118,8 @@ RequestById:
                 $ref: "../responses/403/generic.yaml#/Forbidden"
             404:
                 $ref: "../responses/404/generic.yaml#/NotFound"
+            409:
+                $ref: "../responses/409/generic.yaml#/Conflict"
 
 RequestTasks:
     get:

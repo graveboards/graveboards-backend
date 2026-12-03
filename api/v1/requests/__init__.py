@@ -15,8 +15,14 @@ from api.utils import bleach_body, build_pydantic_include
 if TYPE_CHECKING:
     from api.http_types import APIResponse
     from app.database import PostgresqlDB
-from app.database.enums import RoleName
+from app.database.enums import RequestStatus, RoleName
 from app.database.models import ModelClass, Queue, Request
+from app.database.queue_access import is_queue_owner_or_manager
+from app.database.request_status import (
+    can_nominate_snapshot,
+    status_change_denial,
+    transition_requests,
+)
 from app.database.roles import is_admin
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase1_runner import Phase1Runner
@@ -34,7 +40,7 @@ from app.osu_api import OsuAPIClient
 from app.redis_client import ChannelName, Namespace, RedisClient
 from app.redis_client.models import QueueRequestHandlerTask
 from app.security import ownership_authorization, role_authorization, with_authenticated_user_id
-from app.security.overrides import queue_manager_override, queue_owner_override
+from app.security.overrides import queue_manager_or_requester_override, queue_owner_override
 from app.spec import get_include_schema
 
 from . import tasks
@@ -253,12 +259,17 @@ async def _run_phase1_checks(
 
 
 # Team policy: queue managers (and owners/admins) may change the status of requests
-# on queues they manage - the one queue action a manager is allowed. The body is
-# whitelisted to `status` only, so managers cannot mutate anything else.
-@role_authorization(
-    RoleName.ADMIN, override=queue_manager_override, override_kwargs={"from_request": True}
-)
-async def patch(request_id: int, body: dict[str, Any], **_kwargs: Any) -> APIResponse:
+# on queues they manage - the one queue action a manager is allowed. Requesters may
+# cancel or reopen their own request. Which statuses each may set is decided by
+# `status_change_denial`. The body is whitelisted to `status` only.
+@with_authenticated_user_id()
+@role_authorization(RoleName.ADMIN, override=queue_manager_or_requester_override)
+async def patch(
+    request_id: int,
+    body: dict[str, Any],
+    _caller_user_id: int | None = None,
+    **_kwargs: Any,
+) -> APIResponse:
     """Update the status of a request.
 
     Returns:
@@ -273,11 +284,58 @@ async def patch(request_id: int, body: dict[str, Any], **_kwargs: Any) -> APIRes
     if not request_:
         raise NotFound(f"Request with ID '{request_id}' not found")
 
-    delta = {key: value for key, value in body.items() if value != getattr(request_, key)}
+    status = body.get("status")
 
-    await db.update(Request, request_id, **delta)
+    if status is not None and status != request_.status:
+        if _caller_user_id is None:
+            raise Forbidden("Authenticated user could not be determined")
+
+        await _change_status(db, request_, RequestStatus(status), _caller_user_id)
 
     return {"message": "Request updated successfully!"}, 200, {"Content-Type": "application/json"}
+
+
+async def _change_status(
+    db: PostgresqlDB, request_: Request, status: RequestStatus, caller_user_id: int
+) -> None:
+    """Apply a manual status change if the caller is allowed to make it.
+
+    Raises:
+    ------
+        Forbidden:
+            If the caller may not make this change.
+        Conflict:
+            If the request's status changed while this change was being checked.
+    """
+    is_queue_staff = await is_queue_owner_or_manager(db, request_.queue_id, caller_user_id)
+    can_nominate = (
+        status == RequestStatus.NOMINATED
+        and is_queue_staff
+        and await can_nominate_snapshot(db, caller_user_id, request_.beatmapset_snapshot_id)
+    )
+    denial = status_change_denial(
+        request_.status,
+        status,
+        is_queue_staff=is_queue_staff,
+        is_requester=request_.user_id == caller_user_id,
+        cancelled_by_requester=request_.status_changed_by_user_id == request_.user_id,
+        can_nominate=can_nominate,
+    )
+
+    if denial:
+        raise Forbidden(detail=denial)
+
+    async with db.session() as session:
+        changed = await transition_requests(
+            session,
+            [request_.id],
+            from_status=request_.status,
+            to_status=status,
+            actor_user_id=caller_user_id,
+        )
+
+    if not changed:
+        raise Conflict("The request's status changed in the meantime; reload and try again")
 
 
 @role_authorization(

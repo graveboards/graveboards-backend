@@ -12,6 +12,7 @@ import pytest
 
 from app.database.schemas import RequestSchema
 from app.security import generate_token
+from tests._helpers.mocks import MockSession
 
 
 class TestRoleAuthorizationWithOneOf:
@@ -37,12 +38,17 @@ class TestRoleAuthorizationWithOneOf:
         mock_request.user_id = 87654321
         mock_request.queue = MagicMock()
         mock_request.queue.user_id = 87654321
+        mock_request.status = 0
         mock_db.get = AsyncMock(
             side_effect=lambda model, **kwargs: (
                 mock_request if model.__name__ == "Request" else mock_user
             )
         )
-        mock_db.update = AsyncMock()
+        result = MagicMock()
+        result.scalars.return_value.all.return_value = [1]
+        session = MagicMock()
+        session.execute = AsyncMock(return_value=result)
+        mock_db.session = MockSession(session)
 
         test_client = test_client_with_mocks(mock_db=mock_db)
 

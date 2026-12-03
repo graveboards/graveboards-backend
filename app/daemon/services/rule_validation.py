@@ -11,6 +11,7 @@ from structlog.contextvars import bind_contextvars, clear_contextvars
 
 from app.database.enums import RequestStatus
 from app.database.models import QueueRule, Request
+from app.database.request_status import transition_requests
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase2_runner import Phase2Runner
 from app.database.rules.exceptions import RetryableValidationError
@@ -187,13 +188,19 @@ class RuleValidationService(ChannelScheduledService):
 
         if rejected:
             rejection_reason = f"Rejected by rule engine: {', '.join(rejected)}"
-            await self._db.update(
-                Request,
-                request_id,
-                status=RequestStatus.REJECTED,
-                rejection_reason=rejection_reason,
-            )
-            logger.info(f"Request {request_id} rejected by Phase 2 validators: {rejected}")
+            # Only a request nobody has acted on yet; a status set by hand stands.
+            async with self._db.session() as session:
+                changed = await transition_requests(
+                    session,
+                    [request_id],
+                    from_status=RequestStatus.PENDING,
+                    to_status=RequestStatus.REJECTED,
+                    actor_user_id=None,
+                    rejection_reason=rejection_reason,
+                )
+
+            if changed:
+                logger.info(f"Request {request_id} rejected by Phase 2 validators: {rejected}")
 
     async def _get_active_rules(
         self, queue_id: int, session: AsyncSession | None

@@ -77,6 +77,35 @@ async def queue_owner_override(
     return bool(authenticated_user_id == queue.user_id)
 
 
+async def queue_manager_or_requester_override(
+    db: PostgresqlDB,
+    authenticated_user_id_lookup: str = "user",
+    **kwargs: Any,
+) -> bool:
+    """Override authorization for the queue's staff or the user who made the request.
+
+    Args:
+        db:
+            Active database interface.
+        authenticated_user_id_lookup:
+            Key/path for authenticated user ID.
+        **kwargs:
+            Additional keyword arguments including ``request_id``.
+
+    Returns:
+    -------
+        ``True`` if the authenticated user owns or manages the request's queue, or made
+        the request; otherwise ``False``.
+    """
+    if await queue_manager_override(db, authenticated_user_id_lookup, from_request=True, **kwargs):
+        return True
+
+    request = await db.get(Request, id=kwargs["request_id"])
+    authenticated_user_id = get_nested_value(kwargs, authenticated_user_id_lookup)
+
+    return request is not None and bool(request.user_id == authenticated_user_id)
+
+
 async def queue_manager_override(
     db: PostgresqlDB,
     authenticated_user_id_lookup: str = "user",
