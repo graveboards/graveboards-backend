@@ -341,6 +341,12 @@ class TestReadStatementConstruction:
         assert "ORDER BY beatmap_snapshots.snapshot_number DESC" in sql
         assert "WHERE beatmap_snapshots.beatmap_id = 123" in sql
 
+    def test_sorting_breaks_ties_by_primary_key(self) -> None:
+        """Offset pages stay stable when many rows share the sorted value."""
+        sql = self._construct(ModelClass.QUEUE, _sorting=[{"field": "Queue.is_open"}])
+
+        assert "ORDER BY queues.is_open ASC, queues.id ASC" in sql
+
     def test_default_primary_key_ordering_without_sorting(self) -> None:
         """Test statement falls back to primary key ordering when _sorting is omitted."""
         sql = self._construct(ModelClass.BEATMAPSET_SNAPSHOT, beatmapset_id=1)

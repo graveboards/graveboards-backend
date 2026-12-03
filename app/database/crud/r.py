@@ -592,6 +592,9 @@ class _R:
 
             clauses.append(attr.desc() if order == "desc" else attr.asc())
 
+        # Rows that tie on every requested field would otherwise move between offset pages.
+        clauses.extend(column.asc() for column in model_class.primary_keys)
+
         return select_stmt.order_by(*clauses)
 
     @staticmethod
