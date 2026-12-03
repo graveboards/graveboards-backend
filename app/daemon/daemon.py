@@ -10,10 +10,12 @@ from app.observability.logging import get_logger
 from .services import (
     ProfileFetcher,
     QueueRequestHandler,
+    RankedMapSweeper,
     RuleValidationService,
     ScoreFetcher,
     ServiceFactory,
 )
+from .services.ranked_map_sweeper import DEFAULT_SWEEP_INTERVAL_HOURS
 from .services.service.scheduled_fetcher import (
     DEFAULT_FETCH_CONCURRENCY,
     DEFAULT_FETCH_DISTRIBUTED_SPACING_SECONDS,
@@ -37,8 +39,8 @@ class Daemon(ServiceSupervisor):
     """Supervisor for the app's required background services.
 
     Services are configured through a per-service ``ServiceSettings`` mapping.
-    Disabled services are skipped entirely; interval-driven services (the
-    fetchers) are scheduled using their configured interval in hours.
+    Disabled services are skipped entirely; interval-driven services are
+    scheduled using their configured interval in hours.
     """
 
     LOGGER: ClassVar[Logger] = get_logger(__name__)
@@ -82,6 +84,11 @@ class Daemon(ServiceSupervisor):
             ),
             "queue_request_handler": lambda _settings: QueueRequestHandler(self._rc, self._db),
             "rule_validation": lambda _settings: RuleValidationService(self._rc, self._db),
+            "ranked_map_sweeper": lambda settings: RankedMapSweeper(
+                self._rc,
+                self._db,
+                interval_hours=settings.interval_hours or DEFAULT_SWEEP_INTERVAL_HOURS,
+            ),
         }
 
     def _build_service(self, name: str) -> Service:

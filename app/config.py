@@ -255,6 +255,10 @@ class Config:
             "rule_validation": ServiceSettings(
                 enabled=_parse_bool_env("SERVICES_RULE_VALIDATION_ENABLED", True),
             ),
+            "ranked_map_sweeper": ServiceSettings(
+                enabled=_parse_bool_env("SERVICES_RANKED_MAP_SWEEPER_ENABLED", True),
+                interval_hours=_parse_float_env("SERVICES_RANKED_MAP_SWEEPER_INTERVAL_HOURS", 6.0),
+            ),
         }
 
         self.PROJECT_ROOT = Path(__file__).resolve().parents[1]

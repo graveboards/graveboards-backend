@@ -7,6 +7,7 @@ from app.daemon import Daemon
 from app.daemon.services import (
     ProfileFetcher,
     QueueRequestHandler,
+    RankedMapSweeper,
     RuleValidationService,
     ScoreFetcher,
 )
@@ -17,6 +18,7 @@ ALL_SERVICES = {
     "queue_request_handler": ServiceSettings(enabled=True),
     "score_fetcher": ServiceSettings(enabled=True, interval_hours=24.0),
     "rule_validation": ServiceSettings(enabled=True),
+    "ranked_map_sweeper": ServiceSettings(enabled=True, interval_hours=6.0),
 }
 
 
@@ -46,6 +48,7 @@ class TestDaemon:
         assert isinstance(daemon._services["score_fetcher"], ScoreFetcher)
         assert isinstance(daemon._services["queue_request_handler"], QueueRequestHandler)
         assert isinstance(daemon._services["rule_validation"], RuleValidationService)
+        assert isinstance(daemon._services["ranked_map_sweeper"], RankedMapSweeper)
 
     async def test_on_start_skips_disabled_score_fetcher(
         self, rc: AsyncMock, db: AsyncMock
@@ -64,6 +67,7 @@ class TestDaemon:
             "profile_fetcher",
             "queue_request_handler",
             "rule_validation",
+            "ranked_map_sweeper",
         }
 
     async def test_on_start_skips_disabled_rule_validation(
@@ -83,6 +87,7 @@ class TestDaemon:
             "profile_fetcher",
             "queue_request_handler",
             "score_fetcher",
+            "ranked_map_sweeper",
         }
 
     async def test_on_start_skips_all_disabled_services(self, rc: AsyncMock, db: AsyncMock) -> None:
@@ -121,3 +126,17 @@ class TestDaemon:
         await daemon._on_start()
 
         assert daemon._services["score_fetcher"]._job_interval_hours == 48.0
+
+    async def test_ranked_map_sweeper_uses_configured_interval(
+        self, rc: AsyncMock, db: AsyncMock
+    ) -> None:
+        """Test that the ranked map sweeper interval is threaded into the scheduler."""
+        services = {
+            **ALL_SERVICES,
+            "ranked_map_sweeper": ServiceSettings(enabled=True, interval_hours=3.0),
+        }
+        daemon = Daemon(rc, db, services=services)
+
+        await daemon._on_start()
+
+        assert daemon._services["ranked_map_sweeper"]._job_interval_hours == 3.0

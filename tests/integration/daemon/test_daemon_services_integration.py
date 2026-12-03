@@ -37,14 +37,15 @@ class TestDaemonLifecycle:
 
     @pytest.mark.asyncio
     async def test_daemon_registers_all_services(self, mock_rc: AsyncMock, mock_db: Any) -> None:
-        """Test Daemon registers ProfileFetcher, QueueRequestHandler, ScoreFetcher."""
+        """Test Daemon registers every default service."""
         daemon = Daemon(rc=mock_rc, db=mock_db)
         await daemon._on_start()
 
         assert "profile_fetcher" in daemon._services
         assert "queue_request_handler" in daemon._services
         assert "score_fetcher" in daemon._services
-        assert len(daemon._services) == 4
+        assert "ranked_map_sweeper" in daemon._services
+        assert len(daemon._services) == 5
 
     @pytest.mark.asyncio
     async def test_daemon_service_factories_are_lazy(

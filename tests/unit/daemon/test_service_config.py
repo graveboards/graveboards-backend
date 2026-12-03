@@ -17,6 +17,8 @@ class TestServiceConfig:
             "SERVICES_SCORE_FETCHER_INTERVAL_HOURS",
             "SERVICES_QUEUE_REQUEST_HANDLER_ENABLED",
             "SERVICES_RULE_VALIDATION_ENABLED",
+            "SERVICES_RANKED_MAP_SWEEPER_ENABLED",
+            "SERVICES_RANKED_MAP_SWEEPER_INTERVAL_HOURS",
         ):
             monkeypatch.delenv(name, raising=False)
 
@@ -30,6 +32,9 @@ class TestServiceConfig:
         )
         assert config.SERVICES["queue_request_handler"] == ServiceSettings(enabled=True)
         assert config.SERVICES["rule_validation"] == ServiceSettings(enabled=True)
+        assert config.SERVICES["ranked_map_sweeper"] == ServiceSettings(
+            enabled=True, interval_hours=6.0
+        )
 
     def test_service_settings_override_when_set(self, monkeypatch) -> None:
         """Test that service settings reflect explicitly set environment variables."""
@@ -41,6 +46,8 @@ class TestServiceConfig:
         monkeypatch.setenv("SERVICES_SCORE_FETCHER_INTERVAL_HOURS", "6")
         monkeypatch.setenv("SERVICES_QUEUE_REQUEST_HANDLER_ENABLED", "0")
         monkeypatch.setenv("SERVICES_RULE_VALIDATION_ENABLED", "1")
+        monkeypatch.setenv("SERVICES_RANKED_MAP_SWEEPER_ENABLED", "false")
+        monkeypatch.setenv("SERVICES_RANKED_MAP_SWEEPER_INTERVAL_HOURS", "3")
 
         config = Config()
 
@@ -55,6 +62,9 @@ class TestServiceConfig:
         )
         assert config.SERVICES["queue_request_handler"] == ServiceSettings(enabled=False)
         assert config.SERVICES["rule_validation"] == ServiceSettings(enabled=True)
+        assert config.SERVICES["ranked_map_sweeper"] == ServiceSettings(
+            enabled=False, interval_hours=3.0
+        )
 
     def test_invalid_interval_raises_value_error(self, monkeypatch) -> None:
         """Test that an invalid interval raises a clear error."""

@@ -31,6 +31,7 @@ class Namespace(StrEnum):
     QUEUE_RULE_COOLDOWN = "queue_rule_cooldown"
     RATE_LIMIT_LAST_CALL = "rate_limit_last_call"
     FAILED_IDS = "failed_ids"
+    RANKED_MAP_SWEEPER_LAST_RUN = "ranked_map_sweeper_last_run"
 
     def hash_name(self, suffix: int | str) -> str:
         """Build a namespaced Redis key.
