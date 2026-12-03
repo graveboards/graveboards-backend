@@ -30,6 +30,10 @@ Queue:
 Request:
     $ref: "./request.yaml#/Request"
 
+# Grouping
+ResourceGroups:
+    $ref: "./resource_groups.yaml#/ResourceGroups"
+
 # Sorting
 UserSorting:
     $ref: "./sorting/user.yaml#/UserSorting"

@@ -167,9 +167,9 @@ def grouping_expression(
                     literal("Queue ") + cast(Request.queue_id, String),
                 ),
             )
-        if grouping not in {"artist", "mapper", "beatmapset-status"}:
+        if grouping not in {"artist", "mapper", "beatmapset_status"}:
             raise BadRequest("Unsupported request grouping")
-        if grouping == "beatmapset-status":
+        if grouping == "beatmapset_status":
             grouping = "status"
 
     if model in (Request, Beatmapset, BeatmapsetSnapshot):
@@ -290,17 +290,17 @@ def grouping_expression(
             mode, cs = map_field("mode"), cast(map_field("cs"), Integer)
             key = case(
                 (mode.is_(None), None),
-                (mode != "mania", "not-mania"),
+                (mode != "mania", "not_mania"),
                 (cs > 0, cast(cs, String)),
                 else_=None,
             )
             label = case(
                 (key.is_(None), "Unknown key count"),
-                (key == "not-mania", "Other game modes"),
+                (key == "not_mania", "Other game modes"),
                 else_=func.coalesce(cast(cs, String) + literal("K"), "Unknown key count"),
             )
             return GroupExpression(
-                key, label, case((key == "not-mania", 100), else_=cs), "Unknown key count"
+                key, label, case((key == "not_mania", 100), else_=cs), "Unknown key count"
             )
 
     if model is Queue:

@@ -41,7 +41,7 @@ async def test_engine_search_can_page_members_without_duplicate_search_ctes(grou
     rows, _, headers = await grouped_response(
         grouping_db, Request, RequestSchema, {**params, "group_key": json.dumps("0")}
     )
-    assert metadata["totalItems"] == 4
+    assert metadata["total_items"] == 4
     assert [row["id"] for row in rows] == [10]
     assert headers["X-Total-Count"] == "3"
 
@@ -88,11 +88,11 @@ async def test_search_and_nested_filters_are_applied_before_counting(grouping_db
             "_filters": {"beatmapset_snapshot": {"artist": {"eq": "absent"}}},
         },
     )
-    assert body["totalItems"] == 0
+    assert body["total_items"] == 0
     body, _, _ = await grouped_response(
         grouping_db, Queue, QueueSchema, {"group_by": "open", "_search": "Visible"}
     )
-    assert body["totalItems"] == 1
+    assert body["total_items"] == 1
     assert body["groups"][0]["key"] == "true"
 
 
@@ -158,7 +158,7 @@ async def test_map_bands_and_mixed_modes_keep_each_resource_once(db_session, res
 
     assert await keys(Beatmap, "stars") == ["0", "1", "6"]
     assert await keys(BeatmapSnapshot, "length") == ["0-120", "120-240", "360+"]
-    assert await keys(Beatmap, "keys") == ["not-mania", "4", "4"]
+    assert await keys(Beatmap, "keys") == ["not_mania", "4", "4"]
     assert await keys(Beatmap, "artist") == ["New artist"] * 3
     assert await keys(Beatmapset, "modes") == ["multiple", None, None, None, None]
 
@@ -245,8 +245,8 @@ async def test_counts_cover_all_matches_and_members_are_paged_and_sorted(groupin
         grouping_db, Request, RequestSchema, {**scope, "group_by": "status"}
     )
     assert status == 200
-    assert body["totalItems"] == 4
-    assert body["totalGroups"] == 2
+    assert body["total_items"] == 4
+    assert body["total_groups"] == 2
     assert body["groups"] == [{"key": "0", "label": "Pending", "rank": 0, "count": 3}]
     next_groups, _, _ = await grouped_response(
         grouping_db, Request, RequestSchema, {**scope, "group_by": "status", "_offset": 1}
@@ -276,7 +276,7 @@ async def test_membership_cannot_escape_the_existing_visibility_scope(grouping_d
     body, _, _ = await grouped_response(
         grouping_db, Queue, QueueSchema, {"group_by": "visibility"}, where=Queue.visibility == 0
     )
-    assert body["totalItems"] == 1
+    assert body["total_items"] == 1
     assert [group["key"] for group in body["groups"]] == ["0"]
     rows, _, headers = await grouped_response(
         grouping_db,
@@ -341,7 +341,7 @@ async def test_age_uses_calendar_days_in_the_requested_timezone(db_session, grou
 
 
 GROUPINGS = [
-    (Request, ["status", "age", "requester", "queue", "mapper", "artist", "beatmapset-status"]),
+    (Request, ["status", "age", "requester", "queue", "mapper", "artist", "beatmapset_status"]),
     (Beatmapset, ["status", "mapper", "artist", "updated", "modes", "source", "genre", "language"]),
     (
         BeatmapsetSnapshot,

@@ -1,6 +1,6 @@
 ResourceGroups:
     type: object
-    required: [groups, totalGroups, totalItems, reference, timeZone]
+    required: [groups, total_groups, total_items, reference, time_zone]
     properties:
         groups:
             type: array
@@ -12,7 +12,7 @@ ResourceGroups:
                     label: {type: string}
                     rank: {type: integer, nullable: true}
                     count: {type: integer, minimum: 0}
-        totalGroups: {type: integer, minimum: 0}
-        totalItems: {type: integer, minimum: 0}
+        total_groups: {type: integer, minimum: 0}
+        total_items: {type: integer, minimum: 0}
         reference: {type: string}
-        timeZone: {type: string}
+        time_zone: {type: string}

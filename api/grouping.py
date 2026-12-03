@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.sql.elements import ColumnElement
 
 from api.utils import build_pydantic_include
-from app.database.crud.r import _R
+from app.database.crud.r import _R, QUERY_DEFAULT_LIMIT, QUERY_MAX_LIMIT
 from app.database.grouping import grouping_expression
 from app.database.models import ModelClass
 from app.exceptions import BadRequest
@@ -141,7 +141,7 @@ async def grouped_response(
         .group_by(values.c.key)
         .subquery("resource_groups")
     )
-    limit = min(100, max(1, int(kwargs.get("_limit") or 25)))
+    limit = min(QUERY_MAX_LIMIT, max(1, int(kwargs.get("_limit") or QUERY_DEFAULT_LIMIT)))
     offset = max(0, int(kwargs.get("_offset") or 0))
     stmt = (
         select(groups)
@@ -161,10 +161,10 @@ async def grouped_response(
     return (
         {
             "groups": [dict(row) for row in records],
-            "totalGroups": total_groups or 0,
-            "totalItems": total_items or 0,
+            "total_groups": total_groups or 0,
+            "total_items": total_items or 0,
             "reference": now.isoformat(),
-            "timeZone": time_zone,
+            "time_zone": time_zone,
         },
         200,
         headers,
