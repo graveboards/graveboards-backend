@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 
 from api.grouping import grouped_response
 from app.database.crud.r import _R
@@ -389,15 +389,24 @@ async def test_grouped_endpoints_through_connexion(db_session, resources):
     await db_session.execute(
         insert(BeatmapsetListing).values(beatmapset_id=10, beatmapset_snapshot_id=101)
     )
+    await db_session.execute(insert(Beatmapset).values(id=987654321, user_id=1))
+    await db_session.execute(
+        update(BeatmapsetSnapshot)
+        .where(BeatmapsetSnapshot.id == 101)
+        .values(title="HTTP grouping fixture")
+    )
+    beatmapset_scope = {"filters[id][in]": "10,11,12,13,14"}
 
     async with AsyncClient(
         transport=ASGITransport(app=app_with_state), base_url="http://test"
     ) as client:
-        plain = await client.get("/api/v1/beatmapsets")
+        plain = await client.get("/api/v1/beatmapsets", params=beatmapset_scope)
         assert plain.status_code == 200
         assert len(plain.json()) == 5
 
-        headings = await client.get("/api/v1/beatmapsets", params={"group_by": "status"})
+        headings = await client.get(
+            "/api/v1/beatmapsets", params={**beatmapset_scope, "group_by": "status"}
+        )
         assert headings.status_code == 200
         body = headings.json()
         assert body["total_items"] == 5
@@ -406,7 +415,7 @@ async def test_grouped_endpoints_through_connexion(db_session, resources):
 
         members = await client.get(
             "/api/v1/beatmapsets",
-            params={"group_by": "status", "group_key": '"ranked"'},
+            params={**beatmapset_scope, "group_by": "status", "group_key": '"ranked"'},
         )
         assert members.status_code == 200
         assert len(members.json()) == 5
@@ -414,7 +423,7 @@ async def test_grouped_endpoints_through_connexion(db_session, resources):
 
         null_members = await client.get(
             "/api/v1/beatmapsets",
-            params={"group_by": "status", "group_key": "null"},
+            params={**beatmapset_scope, "group_by": "status", "group_key": "null"},
         )
         assert null_members.status_code == 200
         assert null_members.json() == []
@@ -422,13 +431,14 @@ async def test_grouped_endpoints_through_connexion(db_session, resources):
 
         empty_key = await client.get(
             "/api/v1/beatmapsets",
-            params={"group_by": "status", "group_key": ""},
+            params={**beatmapset_scope, "group_by": "status", "group_key": ""},
         )
         assert empty_key.status_code == 400
 
         repeated_key = await client.get(
             "/api/v1/beatmapsets",
             params=[
+                ("filters[id][in]", "10,11,12,13,14"),
                 ("group_by", "status"),
                 ("group_key", '"ranked"'),
                 ("group_key", '"pending"'),
@@ -436,7 +446,10 @@ async def test_grouped_endpoints_through_connexion(db_session, resources):
         )
         assert repeated_key.status_code == 400
 
-        listing = await client.get("/api/v1/beatmapsets/listings", params={"group_by": "status"})
+        listing = await client.get(
+            "/api/v1/beatmapsets/listings",
+            params={"filters[title][eq]": "HTTP grouping fixture", "group_by": "status"},
+        )
         assert listing.status_code == 200
         listing_body = listing.json()
         assert listing_body["total_items"] == 1
