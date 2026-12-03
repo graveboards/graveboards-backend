@@ -258,6 +258,9 @@ async def _run_phase1_checks(
     return rules, context
 
 
+_STATUS_MOVED = "The request's status changed in the meantime; reload and try again"
+
+
 # Team policy: queue managers (and owners/admins) may change the status of requests
 # on queues they manage - the one queue action a manager is allowed. Requesters may
 # cancel or reopen their own request. Which statuses each may set is decided by
@@ -267,6 +270,7 @@ async def _run_phase1_checks(
 async def patch(
     request_id: int,
     body: dict[str, Any],
+    from_status: int | None = None,
     _caller_user_id: int | None = None,
     **_kwargs: Any,
 ) -> APIResponse:
@@ -289,6 +293,10 @@ async def patch(
     if status is not None and status != request_.status:
         if _caller_user_id is None:
             raise Forbidden("Authenticated user could not be determined")
+
+        # The caller chose the new status while looking at an older one.
+        if from_status is not None and from_status != request_.status:
+            raise Conflict(_STATUS_MOVED)
 
         await _change_status(db, request_, RequestStatus(status), _caller_user_id)
 
@@ -335,7 +343,7 @@ async def _change_status(
         )
 
     if not changed:
-        raise Conflict("The request's status changed in the meantime; reload and try again")
+        raise Conflict(_STATUS_MOVED)
 
 
 @role_authorization(

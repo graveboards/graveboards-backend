@@ -833,6 +833,7 @@ class TestRequestsStatusPermissions:
         changed_by: int | None = None,
         groups: list[dict[str, Any]] | None = None,
         updated: bool = True,
+        from_status: int | None = None,
     ) -> tuple[Any, MagicMock]:
         from app.database.models import BeatmapsetSnapshot, Profile, Queue, Request
         from app.database.schemas import RequestSchema
@@ -872,6 +873,7 @@ class TestRequestsStatusPermissions:
         with authenticated_user_id(caller):
             response = test_client.patch(
                 "/api/v1/requests/1",
+                params={} if from_status is None else {"from_status": from_status},
                 json={"status": target},
                 headers={"Authorization": f"Bearer {generate_token(caller)}"},
             )
@@ -968,6 +970,31 @@ class TestRequestsStatusPermissions:
         )
 
         assert response.status_code == 409
+
+    @pytest.mark.integration
+    @pytest.mark.parametrize(
+        ("from_status", "expected"), [(-2, 200), (0, 409)], ids=["current", "stale"]
+    )
+    def test_change_chosen_from_a_stale_status_is_refused(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        from_status: int,
+        expected: int,
+    ) -> None:
+        # Staff still see a pending request the requester has since cancelled.
+        response, session = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.STAFF_ID,
+            current=-2,
+            target=1,
+            changed_by=self.REQUESTER_ID,
+            from_status=from_status,
+        )
+
+        assert response.status_code == expected
+        assert session.execute.await_count == (1 if expected == 200 else 0)
 
 
 # Unit tests

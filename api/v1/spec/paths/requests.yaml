@@ -105,6 +105,14 @@ RequestById:
             - ApiKeyAuth: []
         parameters:
             - $ref: "../parameters/path/request.yaml#/RequestId"
+            - name: from_status
+              in: query
+              required: false
+              description: >-
+                  The status the caller saw. If the request has moved on since, nothing
+                  changes and 409 is returned.
+              schema:
+                  $ref: "../schemas/sub_schemas/request_status.yaml#/RequestStatus"
         requestBody:
             $ref: "../request_bodies/request.yaml#/RequestPatch"
         responses:
