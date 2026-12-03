@@ -26,6 +26,9 @@ QueueInclude:
         is_open:
             type: boolean
             default: true
+        auto_reject_ranked:
+            type: boolean
+            default: true
         visibility:
             type: boolean
             default: true

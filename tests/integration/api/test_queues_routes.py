@@ -524,6 +524,7 @@ class TestQueuesGetIntegration:
             "description": "A test queue",
             "visibility": 0,
             "is_open": True,
+            "auto_reject_ranked": False,
         }
 
         mock_queue = QueueSchema.model_validate(queue_data)
@@ -548,6 +549,7 @@ class TestQueuesGetIntegration:
         assert response.status_code == 200
         data = response.json()
         assert data["id"] == self.TEST_QUEUE_ID
+        assert data["auto_reject_ranked"] is False
 
     @pytest.mark.integration
     @pytest.mark.asyncio
