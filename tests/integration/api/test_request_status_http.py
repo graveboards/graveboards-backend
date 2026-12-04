@@ -92,6 +92,7 @@ async def test_reopening_a_request_through_http_updates_it_and_records_the_event
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         with authenticated_user_id(REQUESTER):
+            before = await client.get(f"/api/v1/requests/{request.id}", headers=_headers(REQUESTER))
             response = await client.patch(
                 f"/api/v1/requests/{request.id}",
                 params={"from_status": RequestStatus.CANCELLED},
@@ -110,6 +111,9 @@ async def test_reopening_a_request_through_http_updates_it_and_records_the_event
         .all()
     )
 
+    assert before.status_code == 200
+    assert before.json()["cancelled_by_requester"] is True
+    assert "status_changed_by_user_id" not in before.json()
     assert response.status_code == 200
     assert request.status == RequestStatus.PENDING
     assert request.status_changed_by_user_id == REQUESTER

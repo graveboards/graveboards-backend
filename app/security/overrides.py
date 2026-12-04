@@ -104,7 +104,7 @@ async def queue_manager_or_requester_override(
             If the request does not exist, so the endpoint can answer 404 instead of
             confirming existence to some callers and not others.
     """
-    request = await db.get(Request, id=kwargs["request_id"], _include={"queue": True})
+    request = await db.get(Request, id=kwargs["request_id"])
 
     if request is None:
         raise NotFound(f"Request with ID '{kwargs['request_id']}' not found")
