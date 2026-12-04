@@ -49,3 +49,7 @@ QueueInclude:
         rules:
             type: boolean
             default: false
+            description: >-
+                Nested rule includes expose only public rules. Use the queue rules
+                endpoints to list private rules when the caller owns or manages the
+                queue.

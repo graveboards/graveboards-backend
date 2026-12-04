@@ -10,6 +10,7 @@ from app.database.models import (
     BeatmapsetSnapshot,
     ModelClass,
     Queue,
+    QueueRule,
     Request,
     Role,
     User,
@@ -103,6 +104,33 @@ async def _seed(session) -> None:
     )
     await session.execute(
         insert(queue_manager_association).values([{"queue_id": PRIVATE_QUEUE, "user_id": MANAGER}])
+    )
+    await session.execute(
+        insert(QueueRule).values(
+            [
+                {
+                    "id": 1,
+                    "queue_id": PUBLIC_QUEUE,
+                    "type": "rate_limit",
+                    "config": {"max_requests": 1, "period": "day", "scope": "user"},
+                    "is_public": True,
+                },
+                {
+                    "id": 2,
+                    "queue_id": PUBLIC_QUEUE,
+                    "type": "blacklist",
+                    "config": {"targets": [1]},
+                    "is_public": False,
+                },
+                {
+                    "id": 3,
+                    "queue_id": PRIVATE_QUEUE,
+                    "type": "rate_limit",
+                    "config": {"max_requests": 1, "period": "day", "scope": "user"},
+                    "is_public": True,
+                },
+            ]
+        )
     )
 
     for set_id, queue_id in (
@@ -310,3 +338,65 @@ async def test_request_search_applies_queue_visibility(visibility_db):
 
     assert response.status_code == 200
     assert [row["id"] for row in response.json()] == [PUBLIC_REQUEST]
+
+
+@pytest.mark.asyncio
+async def test_queue_includes_expose_only_public_rules(visibility_db, authenticated_user_id):
+    app = _app(visibility_db)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        with authenticated_user_id(OUTSIDER):
+            response = await client.get(
+                f"/api/v1/queues/{PUBLIC_QUEUE}",
+                params={"include[rules]": "true"},
+                headers={"Authorization": f"Bearer {generate_token(OUTSIDER)}"},
+            )
+
+    assert response.status_code == 200
+    assert [rule["id"] for rule in response.json()["rules"]] == [1]
+
+
+@pytest.mark.asyncio
+async def test_queue_search_exposes_only_public_rules(visibility_db, authenticated_user_id):
+    app = _app(visibility_db)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        with authenticated_user_id(OUTSIDER):
+            response = await client.get(
+                "/api/v1/search",
+                params={"q": '{"scope": "queues"}', "include[rules]": "true"},
+                headers={"Authorization": f"Bearer {generate_token(OUTSIDER)}"},
+            )
+
+    assert response.status_code == 200
+    assert [queue["id"] for queue in response.json()] == [PUBLIC_QUEUE]
+    assert [rule["id"] for rule in response.json()[0]["rules"]] == [1]
+
+
+@pytest.mark.asyncio
+async def test_request_queue_includes_expose_only_public_rules(
+    visibility_db, authenticated_user_id
+):
+    app = _app(visibility_db)
+    headers = {"Authorization": f"Bearer {generate_token(OUTSIDER)}"}
+    include = {"include[queue][rules]": "true"}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        with authenticated_user_id(OUTSIDER):
+            listing = await client.get(
+                "/api/v1/requests",
+                params={**include, "filters[queue_id][eq]": str(PUBLIC_QUEUE)},
+                headers=headers,
+            )
+            single = await client.get(
+                f"/api/v1/requests/{PUBLIC_REQUEST}", params=include, headers=headers
+            )
+            search = await client.get(
+                "/api/v1/search",
+                params={"q": '{"scope": "requests"}', **include},
+                headers=headers,
+            )
+
+    assert [rule["id"] for rule in listing.json()[0]["queue"]["rules"]] == [1]
+    assert [rule["id"] for rule in single.json()["queue"]["rules"]] == [1]
+    assert [rule["id"] for rule in search.json()[0]["queue"]["rules"]] == [1]

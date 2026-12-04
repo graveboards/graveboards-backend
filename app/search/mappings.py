@@ -79,6 +79,7 @@ SCOPE_OPTIONS_MAPPING: dict[Scope, tuple[_AbstractLoad, ...]] = {
         noload(Queue.managers),
         joinedload(Queue.user_profile),
         selectinload(Queue.manager_profiles),
+        selectinload(Queue.rules),
         selectinload(Queue.requests).options(
             joinedload(Request.beatmapset_snapshot).options(
                 selectinload(BeatmapsetSnapshot.beatmap_snapshots).options(
@@ -111,7 +112,7 @@ SCOPE_OPTIONS_MAPPING: dict[Scope, tuple[_AbstractLoad, ...]] = {
             joinedload(Queue.user_profile),
             selectinload(Queue.manager_profiles),
             noload(Queue.requests),
-            noload(Queue.rules),
+            selectinload(Queue.rules),
         ),
     ),
 }

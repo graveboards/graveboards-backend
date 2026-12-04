@@ -13,7 +13,12 @@ from sqlalchemy import select as sa_select
 
 from api.auth import api_key_info, bearer_info
 from api.pagination import build_pagination_response
-from api.utils import exact_int_value, pop_auth_info
+from api.utils import (
+    exact_int_value,
+    filter_nested_queue_rules,
+    filter_public_rules,
+    pop_auth_info,
+)
 
 if TYPE_CHECKING:
     from api.http_types import APIResponse
@@ -176,6 +181,11 @@ async def search(**kwargs: Any) -> APIResponse:
                 total = await session.scalar(count_query)
 
             page_data = se.dump(page, include=include)
+
+            if sq.scope is Scope.QUEUES:
+                page_data = [filter_public_rules(item) for item in page_data]
+            elif sq.scope is Scope.REQUESTS:
+                page_data = [filter_nested_queue_rules(item) for item in page_data]
 
             if reversed_:
                 page_data.reverse()

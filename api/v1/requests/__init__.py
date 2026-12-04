@@ -10,7 +10,12 @@ from structlog.contextvars import get_contextvars
 
 from api.decorators import api_query
 from api.grouping import grouped_response
-from api.utils import bleach_body, build_pydantic_include, exact_int_value
+from api.utils import (
+    bleach_body,
+    build_pydantic_include,
+    exact_int_value,
+    filter_nested_queue_rules,
+)
 
 if TYPE_CHECKING:
     from api.http_types import APIResponse
@@ -83,7 +88,10 @@ async def search(_caller_user_id: int | None = None, **kwargs: Any) -> APIRespon
     )
 
     requests_data = [
-        RequestSchema.model_validate(request_).model_dump(include=include) for request_ in requests
+        filter_nested_queue_rules(
+            RequestSchema.model_validate(request_).model_dump(include=include)
+        )
+        for request_ in requests
     ]
 
     return requests_data, 200, {"Content-Type": "application/json"}
@@ -110,7 +118,9 @@ async def get(request_id: int, _caller_user_id: int | None = None, **kwargs: Any
         request_include=kwargs.get("_include"),
     )
 
-    request_data = RequestSchema.model_validate(request_).model_dump(include=include)
+    request_data = filter_nested_queue_rules(
+        RequestSchema.model_validate(request_).model_dump(include=include)
+    )
 
     return request_data, 200, {"Content-Type": "application/json"}
 

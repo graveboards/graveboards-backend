@@ -79,6 +79,22 @@ def exact_int_value(conditions: Any) -> int | None:
     return None
 
 
+def filter_public_rules(queue_data: dict[str, Any]) -> dict[str, Any]:
+    """Strip non-public rules from a serialized queue's nested ``rules`` include."""
+    rules = queue_data.get("rules")
+    if isinstance(rules, list):
+        queue_data["rules"] = [rule for rule in rules if rule.get("is_public")]
+    return queue_data
+
+
+def filter_nested_queue_rules(data: dict[str, Any]) -> dict[str, Any]:
+    """Strip non-public rules from a serialized resource's nested queue."""
+    queue = data.get("queue")
+    if isinstance(queue, dict):
+        filter_public_rules(queue)
+    return data
+
+
 def bleach_body(
     body: dict[str, Any],
     whitelisted_keys: Iterable[str] | None = None,

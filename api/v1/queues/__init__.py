@@ -8,7 +8,7 @@ from connexion import request
 
 from api.decorators import api_query
 from api.grouping import grouped_response
-from api.utils import bleach_body, build_pydantic_include
+from api.utils import bleach_body, build_pydantic_include, filter_public_rules
 from app.database.enums import RoleName
 
 if TYPE_CHECKING:
@@ -23,14 +23,6 @@ from app.security.overrides import queue_owner_override
 from app.spec import get_include_schema
 
 __all__ = ["get", "patch", "post", "search"]
-
-
-def _filter_public_rules(queue_data: dict[str, Any]) -> dict[str, Any]:
-    """Strip non-public rules from a serialized queue's nested ``rules`` include."""
-    rules = queue_data.get("rules")
-    if isinstance(rules, list):
-        queue_data["rules"] = [rule for rule in rules if rule.get("is_public")]
-    return queue_data
 
 
 @with_authenticated_user_id()
@@ -50,7 +42,7 @@ async def search(_caller_user_id: int | None = None, **kwargs: Any) -> APIRespon
         QueueSchema,
         kwargs,
         where=visibility,
-        transform=_filter_public_rules,
+        transform=filter_public_rules,
     )
     if grouped is not None:
         return grouped
@@ -67,7 +59,7 @@ async def search(_caller_user_id: int | None = None, **kwargs: Any) -> APIRespon
     )
 
     queues_data = [
-        _filter_public_rules(QueueSchema.model_validate(queue).model_dump(include=include))
+        filter_public_rules(QueueSchema.model_validate(queue).model_dump(include=include))
         for queue in queues
     ]
 
@@ -98,7 +90,7 @@ async def get(queue_id: int, _caller_user_id: int | None = None, **kwargs: Any) 
         request_include=kwargs.get("_include"),
     )
 
-    queue_data = _filter_public_rules(QueueSchema.model_validate(queue).model_dump(include=include))
+    queue_data = filter_public_rules(QueueSchema.model_validate(queue).model_dump(include=include))
 
     return queue_data, 200, {"Content-Type": "application/json"}
 
