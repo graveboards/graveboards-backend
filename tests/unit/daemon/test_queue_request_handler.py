@@ -230,7 +230,12 @@ class TestQueueRequestHandler:
             await service._execute_job(123)
 
         mock_schema_instance.model_dump.assert_called_once_with(
-            exclude={"user_profile", "queue", "beatmapset_snapshot"}
+            exclude={
+                "user_profile",
+                "queue",
+                "beatmapset_snapshot",
+                "cancelled_by_requester",
+            }
         )
 
     async def test_auto_retry_decorator_applied(self, service: QueueRequestHandler) -> None:

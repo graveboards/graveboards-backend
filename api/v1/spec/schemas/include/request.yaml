@@ -35,7 +35,7 @@ RequestInclude:
         status:
             type: boolean
             default: true
-        status_changed_by_user_id:
+        cancelled_by_requester:
             type: boolean
             default: true
         beatmapset_snapshot:

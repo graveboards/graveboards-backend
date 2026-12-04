@@ -5,11 +5,13 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import mapped_column, relationship
 from sqlalchemy.orm.base import Mapped
 from sqlalchemy.sql.schema import ForeignKey, UniqueConstraint
 from sqlalchemy.sql.sqltypes import Boolean, DateTime, Integer, Text
 
+from app.database.enums import RequestStatus
 from app.utils import aware_utcnow
 
 from .base import Base
@@ -45,9 +47,16 @@ class Request(Base):
     )
     status: Mapped[int] = mapped_column(Integer, default=0)
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Who set the current status; None if never changed or changed automatically. Not a
-    # foreign key: a second one to users would make the user relationships ambiguous.
+    # Kept after the actor is deleted; not a FK so user deletion does not erase it.
     status_changed_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    @hybrid_property
+    def cancelled_by_requester(self) -> bool:
+        """Whether the requester cancelled the request themselves, so they may reopen it."""
+        return (
+            self.status == RequestStatus.CANCELLED
+            and self.status_changed_by_user_id == self.user_id
+        )
 
     # Relationships
     beatmapset_snapshot: Mapped[BeatmapsetSnapshot] = relationship(

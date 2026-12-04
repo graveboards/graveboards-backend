@@ -110,7 +110,12 @@ class QueueRequestHandler(ChannelScheduledService):
                 self.logger.debug(f"Archive complete for beatmapset {record.beatmapset_id}")
 
                 request_dict = RequestSchema.model_validate(record).model_dump(
-                    exclude={"user_profile", "queue", "beatmapset_snapshot"}
+                    exclude={
+                        "user_profile",
+                        "queue",
+                        "beatmapset_snapshot",
+                        "cancelled_by_requester",
+                    }
                 )
                 self.logger.debug(f"Creating Request in DB with: {request_dict}")
                 request = await self._db.add(Request, **request_dict)
