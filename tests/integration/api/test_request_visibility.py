@@ -204,6 +204,12 @@ async def test_listing_policy_excludes_unlisted_and_private(visibility_db):
         PRIVATE_REQUEST,
         MANAGED_PRIVATE_REQUEST,
     ]
+    assert await _request_ids(visibility_db, SUBMITTER) == [
+        PUBLIC_REQUEST,
+        UNLISTED_REQUEST,
+        PRIVATE_REQUEST,
+        MANAGED_PRIVATE_REQUEST,
+    ]
     assert await _request_ids(visibility_db, ADMIN) == [
         PUBLIC_REQUEST,
         UNLISTED_REQUEST,
@@ -224,6 +230,7 @@ async def test_pinned_private_queue_requires_ownership_or_management(visibility_
     assert await _request_ids(visibility_db, OUTSIDER, queue_id=PRIVATE_QUEUE) == []
     assert await _request_ids(visibility_db, OWNER, queue_id=PRIVATE_QUEUE) == [PRIVATE_REQUEST]
     assert await _request_ids(visibility_db, MANAGER, queue_id=PRIVATE_QUEUE) == [PRIVATE_REQUEST]
+    assert await _request_ids(visibility_db, SUBMITTER, queue_id=PRIVATE_QUEUE) == [PRIVATE_REQUEST]
     assert await _request_ids(visibility_db, ADMIN, queue_id=PRIVATE_QUEUE) == [PRIVATE_REQUEST]
 
 
@@ -322,6 +329,28 @@ async def test_request_get_follows_queue_visibility(visibility_db, authenticated
         assert (await get_as(MANAGER, PRIVATE_REQUEST)).status_code == 200
         assert (await get_as(SUBMITTER, PRIVATE_REQUEST)).status_code == 200
         assert (await get_as(ADMIN, PRIVATE_REQUEST)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_my_requests_keeps_own_private_submissions(visibility_db, authenticated_user_id):
+    app = _app(visibility_db)
+    headers = {"Authorization": f"Bearer {generate_token(SUBMITTER)}"}
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        with authenticated_user_id(SUBMITTER):
+            response = await client.get(
+                "/api/v1/requests",
+                params={"filters[user_id][eq]": str(SUBMITTER)},
+                headers=headers,
+            )
+
+    assert response.status_code == 200
+    assert [row["id"] for row in response.json()] == [
+        PUBLIC_REQUEST,
+        UNLISTED_REQUEST,
+        PRIVATE_REQUEST,
+        MANAGED_PRIVATE_REQUEST,
+    ]
 
 
 @pytest.mark.asyncio

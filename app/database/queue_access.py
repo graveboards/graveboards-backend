@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy.sql import false, or_, true
+from sqlalchemy.sql import and_, false, or_, true
 
 from app.database.models import Queue, Request, User
 from app.database.roles import is_admin
@@ -45,21 +45,33 @@ async def request_visibility_where(
     *,
     queue_id: int | None = None,
 ) -> ColumnElement[Any]:
-    """Build a WHERE condition restricting requests to queues the caller may read.
+    """Build a WHERE condition restricting requests to what the caller may read.
 
-    Requests have no visibility of their own; they inherit their queue's. Without a
-    pinned queue this uses the listing policy, so unlisted queues stay out of
-    discovery. A pinned queue is a direct fetch by ID, so unlisted queues are readable
-    there too; private queues still require ownership, management, or admin.
+    Requests have no visibility of their own; they inherit their queue's. A caller
+    always sees their own submissions, which keeps the "my requests" listing intact
+    for unlisted and private queues. Without a pinned queue the listing policy keeps
+    other unlisted queues out of discovery. A pinned queue is a direct fetch by ID,
+    so unlisted queues are readable there too; private queues still require
+    ownership, management, or admin for the full set.
     """
     if queue_id is None:
-        return Request.queue.has(await queue_visibility_where(db, caller_user_id))
+        visible_queues = await queue_visibility_where(db, caller_user_id)
+        if caller_user_id is None:
+            return Request.queue.has(visible_queues)
+
+        return or_(
+            Request.user_id == caller_user_id,
+            Request.queue.has(visible_queues),
+        )
 
     queue = await db.get(Queue, id=queue_id)
-    if queue is None or not await can_read_queue(db, queue, caller_user_id):
-        return false()
+    if queue is not None and await can_read_queue(db, queue, caller_user_id):
+        return Request.queue_id == queue_id
 
-    return Request.queue_id == queue_id
+    if caller_user_id is not None:
+        return and_(Request.queue_id == queue_id, Request.user_id == caller_user_id)
+
+    return false()
 
 
 async def can_read_request(
