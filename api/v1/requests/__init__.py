@@ -25,14 +25,9 @@ from app.database.models import ModelClass, Queue, Request
 from app.database.queue_access import (
     can_read_queue,
     can_read_request,
-    is_queue_owner_or_manager,
     request_visibility_where,
 )
-from app.database.request_status import (
-    can_nominate_snapshot,
-    status_change_denial,
-    transition_requests,
-)
+from app.database.request_status import RANKED_BEATMAPSET_STATUSES, change_request_status
 from app.database.roles import is_admin
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase1_runner import Phase1Runner
@@ -183,7 +178,7 @@ async def post(
     async with OsuAPIClient(rc) as oac:
         beatmapset_dict = await oac.get_beatmapset(beatmapset_id)
 
-    if (status := beatmapset_dict["status"]) in {"ranked", "approved", "qualified", "loved"}:
+    if (status := beatmapset_dict["status"]) in RANKED_BEATMAPSET_STATUSES:
         raise BadRequest(f"The beatmapset is already {status} on osu!")
 
     active_rules, rule_context = await _run_phase1_checks(
@@ -276,9 +271,6 @@ async def _run_phase1_checks(
     return rules, context
 
 
-_STATUS_MOVED = "The request's status changed in the meantime; reload and try again"
-
-
 # Team policy: queue managers (and owners/admins) may change the status of requests
 # on queues they manage - the one queue action a manager is allowed. Requesters may
 # cancel or reopen their own request. Which statuses each may set is decided by
@@ -312,56 +304,11 @@ async def patch(
         if _caller_user_id is None:
             raise Forbidden("Authenticated user could not be determined")
 
-        # The caller chose the new status while looking at an older one.
-        if from_status is not None and from_status != request_.status:
-            raise Conflict(_STATUS_MOVED)
-
-        await _change_status(db, request_, RequestStatus(status), _caller_user_id)
-
-    return {"message": "Request updated successfully!"}, 200, {"Content-Type": "application/json"}
-
-
-async def _change_status(
-    db: PostgresqlDB, request_: Request, status: RequestStatus, caller_user_id: int
-) -> None:
-    """Apply a manual status change if the caller is allowed to make it.
-
-    Raises:
-    ------
-        Forbidden:
-            If the caller may not make this change.
-        Conflict:
-            If the request's status changed while this change was being checked.
-    """
-    is_queue_staff = await is_queue_owner_or_manager(db, request_.queue_id, caller_user_id)
-    can_nominate = (
-        status == RequestStatus.NOMINATED
-        and is_queue_staff
-        and await can_nominate_snapshot(db, caller_user_id, request_.beatmapset_snapshot_id)
-    )
-    denial = status_change_denial(
-        request_.status,
-        status,
-        is_queue_staff=is_queue_staff,
-        is_requester=request_.user_id == caller_user_id,
-        cancelled_by_requester=request_.status_changed_by_user_id == request_.user_id,
-        can_nominate=can_nominate,
-    )
-
-    if denial:
-        raise Forbidden(detail=denial)
-
-    async with db.session() as session:
-        changed = await transition_requests(
-            session,
-            [request_.id],
-            from_status=request_.status,
-            to_status=status,
-            actor_user_id=caller_user_id,
+        await change_request_status(
+            db, request_, RequestStatus(status), _caller_user_id, from_status=from_status
         )
 
-    if not changed:
-        raise Conflict(_STATUS_MOVED)
+    return {"message": "Request updated successfully!"}, 200, {"Content-Type": "application/json"}
 
 
 @role_authorization(

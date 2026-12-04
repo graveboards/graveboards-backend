@@ -882,6 +882,8 @@ class TestRequestsStatusPermissions:
         groups: list[dict[str, Any]] | None = None,
         updated: bool = True,
         from_status: int | None = None,
+        queue_open: bool = True,
+        snapshot_status: str = "pending",
     ) -> tuple[Any, MagicMock]:
         from app.database.models import BeatmapsetSnapshot, Profile, Queue, Request
         from app.database.schemas import RequestSchema
@@ -906,11 +908,13 @@ class TestRequestsStatusPermissions:
             if model == Request:
                 return mock_request
             if model == Queue:
-                return MagicMock(id=1) if caller == self.STAFF_ID else None
+                if "_where" in kwargs:
+                    return MagicMock(id=1) if caller == self.STAFF_ID else None
+                return MagicMock(id=1, is_open=queue_open)
             if model == Profile:
                 return MagicMock(groups=groups)
             if model == BeatmapsetSnapshot:
-                return MagicMock(beatmap_snapshots=[MagicMock(mode="osu")])
+                return MagicMock(beatmap_snapshots=[MagicMock(mode="osu")], status=snapshot_status)
             return MagicMock(id=caller, roles=[])
 
         mock_db = AsyncMock()
@@ -953,6 +957,34 @@ class TestRequestsStatusPermissions:
 
         assert response.status_code == 200
         session.execute.assert_awaited_once()
+
+    @pytest.mark.integration
+    @pytest.mark.parametrize(
+        ("queue_open", "snapshot_status", "expected"),
+        [(False, "pending", 403), (True, "ranked", 400)],
+        ids=["closed-queue", "ranked-map"],
+    )
+    def test_reopening_is_refused_when_the_request_cannot_be_resubmitted(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        queue_open: bool,
+        snapshot_status: str,
+        expected: int,
+    ) -> None:
+        response, session = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.REQUESTER_ID,
+            current=-2,
+            target=0,
+            changed_by=self.REQUESTER_ID,
+            queue_open=queue_open,
+            snapshot_status=snapshot_status,
+        )
+
+        assert response.status_code == expected
+        session.execute.assert_not_awaited()
 
     @pytest.mark.integration
     @pytest.mark.parametrize(

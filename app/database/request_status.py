@@ -4,10 +4,19 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from connexion.exceptions import Forbidden
 from sqlalchemy.sql import update
 
 from app.database.enums import RequestStatus
-from app.database.models import BeatmapsetSnapshot, Profile, Request, RequestStatusEvent
+from app.database.models import (
+    BeatmapsetSnapshot,
+    Profile,
+    Queue,
+    Request,
+    RequestStatusEvent,
+)
+from app.database.queue_access import is_queue_owner_or_manager
+from app.exceptions import BadRequest, Conflict
 from app.utils import aware_utcnow
 
 if TYPE_CHECKING:
@@ -19,7 +28,9 @@ if TYPE_CHECKING:
 
 __all__ = [
     "NOMINATOR_GROUPS",
+    "RANKED_BEATMAPSET_STATUSES",
     "can_nominate_snapshot",
+    "change_request_status",
     "is_eligible_nominator",
     "status_change_denial",
     "transition_requests",
@@ -27,6 +38,11 @@ __all__ = [
 
 # osu! group identifiers whose members can nominate beatmapsets.
 NOMINATOR_GROUPS = frozenset({"nat", "bng", "bng_limited"})
+
+# osu! statuses after which a beatmapset can no longer be requested.
+RANKED_BEATMAPSET_STATUSES = frozenset({"ranked", "approved", "qualified", "loved"})
+
+_STATUS_MOVED = "The request's status changed in the meantime; reload and try again"
 
 
 def is_eligible_nominator(
@@ -120,6 +136,76 @@ def status_change_denial(
         return None
 
     return "You are not authorized to set this status"
+
+
+async def change_request_status(
+    db: PostgresqlDB,
+    request_: Request,
+    status: RequestStatus,
+    caller_user_id: int,
+    *,
+    from_status: int | None = None,
+) -> None:
+    """Apply a manual status change if the caller is allowed to make it.
+
+    Raises:
+    ------
+        Forbidden:
+            If the caller may not make this change.
+        BadRequest:
+            If the request cannot be reopened because its queue is closed or its
+            beatmapset is already ranked.
+        Conflict:
+            If the request's status changed while this change was being checked.
+    """
+    if from_status is not None and from_status != request_.status:
+        raise Conflict(_STATUS_MOVED)
+
+    is_queue_staff = await is_queue_owner_or_manager(db, request_.queue_id, caller_user_id)
+    can_nominate = (
+        status == RequestStatus.NOMINATED
+        and is_queue_staff
+        and await can_nominate_snapshot(db, caller_user_id, request_.beatmapset_snapshot_id)
+    )
+    denial = status_change_denial(
+        request_.status,
+        status,
+        is_queue_staff=is_queue_staff,
+        is_requester=request_.user_id == caller_user_id,
+        cancelled_by_requester=request_.status_changed_by_user_id == request_.user_id,
+        can_nominate=can_nominate,
+    )
+
+    if denial:
+        raise Forbidden(detail=denial)
+
+    if status == RequestStatus.PENDING and request_.status == RequestStatus.CANCELLED:
+        await _ensure_reopenable(db, request_)
+
+    async with db.session() as session:
+        changed = await transition_requests(
+            session,
+            [request_.id],
+            from_status=request_.status,
+            to_status=status,
+            actor_user_id=caller_user_id,
+        )
+
+    if not changed:
+        raise Conflict(_STATUS_MOVED)
+
+
+async def _ensure_reopenable(db: PostgresqlDB, request_: Request) -> None:
+    """Refuse to reopen a request on a closed queue or an already-ranked beatmapset."""
+    queue = await db.get(Queue, id=request_.queue_id)
+
+    if queue is None or not queue.is_open:
+        raise Forbidden("The queue is closed; the request cannot be reopened")
+
+    snapshot = await db.get(BeatmapsetSnapshot, id=request_.beatmapset_snapshot_id)
+
+    if snapshot is not None and snapshot.status in RANKED_BEATMAPSET_STATUSES:
+        raise BadRequest(f"The beatmapset is already {snapshot.status} on osu!")
 
 
 async def transition_requests(
