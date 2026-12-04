@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from connexion import request
-from connexion.exceptions import Forbidden
 
 from api.utils import build_pydantic_include
 
@@ -82,7 +81,7 @@ async def get(hashed_id: int, _caller_user_id: int | None = None, **kwargs: Any)
         db: PostgresqlDB = request.state.db
 
         if not await is_admin(db, _caller_user_id):
-            raise Forbidden("You are not authorized to view this request task")
+            raise NotFound(f"Request task with hashed ID '{hashed_id}' not found")
 
     include = build_pydantic_include(
         obj=deserialized_task,

@@ -1042,6 +1042,33 @@ class TestRequestsTasksIntegration:
 
     @pytest.mark.integration
     @pytest.mark.asyncio
+    async def test_non_owner_get_task_is_not_found(
+        self,
+        test_client_with_mocks: Any,
+        mock_rc_with_task: AsyncMock,
+        authenticated_user_id: Any,
+    ) -> None:
+        """Test that a non-owner sees someone else's task as not found."""
+        from app.security import generate_token
+
+        non_admin = MagicMock()
+        non_admin.id = 99999999
+        non_admin.roles = []
+
+        mock_db = AsyncMock()
+        mock_db.get = AsyncMock(return_value=non_admin)
+
+        test_client = test_client_with_mocks(mock_rc=mock_rc_with_task, mock_db=mock_db)
+
+        with authenticated_user_id(99999999):
+            headers = {"Authorization": f"Bearer {generate_token(99999999)}"}
+            response = test_client.get("/api/v1/requests/tasks/12345", headers=headers)
+
+        assert response.status_code == 404
+        assert "not found" in response.json()["detail"].lower()
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
     async def test_non_admin_user_gets_forbidden(
         self, test_client_with_mocks: Any, authenticated_user_id: Any
     ) -> None:
