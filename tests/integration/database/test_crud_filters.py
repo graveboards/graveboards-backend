@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -15,50 +14,7 @@ from app.database.models import (
     ModelClass,
     User,
 )
-
-
-def _snapshot_data(beatmapset_id: int, checksum: str, description: str) -> dict[str, Any]:
-    return {
-        "beatmapset_id": beatmapset_id,
-        "user_id": 12345678,
-        "snapshot_number": 1,
-        "checksum": checksum,
-        "artist": "Artist",
-        "artist_unicode": "Artist",
-        "availability": {"download_disabled": False, "more_information": None},
-        "bpm": 120.0,
-        "can_be_hyped": True,
-        "creator": "creator",
-        "current_nominations": [],
-        "description": {"description": description},
-        "discussion_enabled": True,
-        "discussion_locked": False,
-        "favourite_count": 0,
-        "is_scoreable": True,
-        "last_updated": datetime(2024, 1, 1, tzinfo=UTC),
-        "nominations_summary": {
-            "current": 0,
-            "required": 2,
-            "required_meta": {"main_ruleset": 2, "non_main_ruleset": 1},
-        },
-        "nsfw": False,
-        "offset": 0,
-        "pack_tags": [],
-        "play_count": 0,
-        "preview_url": "https://example.com/preview.mp3",
-        "ranked": 1,
-        "rating": 5.0,
-        "ratings": [5],
-        "source": "",
-        "spotlight": False,
-        "status": "ranked",
-        "storyboard": False,
-        "submitted_date": datetime(2024, 1, 1, tzinfo=UTC),
-        "tags": "",
-        "title": "Title",
-        "title_unicode": "Title",
-        "video": False,
-    }
+from tests._helpers.data import beatmapset_snapshot_data
 
 
 async def _seed_snapshots(db_session: Any) -> None:
@@ -73,8 +29,8 @@ async def _seed_snapshots(db_session: Any) -> None:
 
     db_session.add_all(
         [
-            BeatmapsetSnapshot(id=1, **_snapshot_data(1001, "checksum-alpha", "alpha")),
-            BeatmapsetSnapshot(id=2, **_snapshot_data(1002, "checksum-beta", "beta")),
+            BeatmapsetSnapshot(id=1, **beatmapset_snapshot_data(1001, "checksum-alpha", "alpha")),
+            BeatmapsetSnapshot(id=2, **beatmapset_snapshot_data(1002, "checksum-beta", "beta")),
         ]
     )
     await db_session.flush()

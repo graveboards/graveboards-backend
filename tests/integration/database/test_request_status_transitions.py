@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from sqlalchemy.sql import select
 
-from app.database.db import PostgresqlDB
 from app.database.enums import RequestStatus
 from app.database.models import (
     Beatmap,
@@ -20,20 +19,11 @@ from app.database.models import (
     User,
 )
 from app.database.request_status import can_nominate_snapshot, transition_requests
-from tests.integration.database.test_crud_filters import _snapshot_data
+from tests._helpers.data import beatmapset_snapshot_data
+from tests._helpers.db import SessionDB
 
 USER_ID = 1015
 BEATMAPSET_ID = 10015
-
-
-class _SessionBoundDB:
-    """Run ``get`` inside the test's rolled-back session."""
-
-    def __init__(self, session: Any) -> None:
-        self._session = session
-
-    async def get(self, model: Any, **kwargs: Any) -> Any:
-        return await PostgresqlDB().get(model, session=self._session, **kwargs)
 
 
 def _beatmap_snapshot() -> BeatmapSnapshot:
@@ -78,7 +68,7 @@ async def _seed_request(session: Any) -> Request:
     await session.flush()
 
     snapshot = BeatmapsetSnapshot(
-        **{**_snapshot_data(BEATMAPSET_ID, "b" * 32, "status"), "user_id": USER_ID}
+        **{**beatmapset_snapshot_data(BEATMAPSET_ID, "b" * 32, "status"), "user_id": USER_ID}
     )
     session.add(Beatmap(id=100150, beatmapset_id=BEATMAPSET_ID))
     session.add(snapshot)
@@ -117,6 +107,27 @@ async def test_transition_updates_the_request_and_records_it(db_session: Any) ->
 
 
 @pytest.mark.asyncio
+async def test_transition_records_the_rejection_reason(db_session: Any) -> None:
+    request = await _seed_request(db_session)
+
+    changed = await transition_requests(
+        db_session,
+        [request.id],
+        from_status=RequestStatus.PENDING,
+        to_status=RequestStatus.REJECTED,
+        actor_user_id=None,
+        rejection_reason="Already ranked",
+    )
+    await db_session.flush()
+    events = (await db_session.execute(select(RequestStatusEvent))).scalars().all()
+
+    assert changed == [request.id]
+    assert [(event.to_status, event.actor_user_id, event.reason) for event in events] == [
+        (RequestStatus.REJECTED, None, "Already ranked")
+    ]
+
+
+@pytest.mark.asyncio
 async def test_transition_leaves_a_request_that_moved_on(db_session: Any) -> None:
     request = await _seed_request(db_session)
 
@@ -144,7 +155,7 @@ async def test_nominator_check_reads_profile_groups_and_snapshot_modes(db_sessio
     profile = Profile(user_id=USER_ID, groups=[{"identifier": "bng", "playmodes": ["taiko"]}])
     db_session.add(profile)
     await db_session.flush()
-    db: Any = _SessionBoundDB(db_session)
+    db: Any = SessionDB(db_session)
 
     assert await can_nominate_snapshot(db, USER_ID, request.beatmapset_snapshot_id)
 

@@ -243,6 +243,7 @@ async def transition_requests(
             from_status=from_status,
             to_status=to_status,
             actor_user_id=actor_user_id,
+            reason=rejection_reason,
         )
         for request_id in changed
     )

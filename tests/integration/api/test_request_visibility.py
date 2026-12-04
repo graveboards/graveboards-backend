@@ -4,11 +4,9 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import insert
 
-from app.database.crud.r import _R
 from app.database.models import (
     Beatmapset,
     BeatmapsetSnapshot,
-    ModelClass,
     Queue,
     QueueRule,
     Request,
@@ -21,7 +19,7 @@ from app.database.queue_access import request_visibility_where
 from app.security import generate_token
 from app.test_app import create_test_app
 from tests._helpers.data import full_beatmapset_dict
-from tests._helpers.mocks import MockSession
+from tests._helpers.db import SessionDB
 
 OWNER = 1
 OUTSIDER = 2
@@ -38,22 +36,6 @@ PUBLIC_REQUEST = 20
 UNLISTED_REQUEST = 21
 PRIVATE_REQUEST = 22
 MANAGED_PRIVATE_REQUEST = 23
-
-
-class SessionDB:
-    """Adapts the transaction-scoped session to the database surface handlers use."""
-
-    def __init__(self, session):
-        self._session = session
-
-    def session(self):
-        return MockSession(self._session)
-
-    async def get(self, model, **kwargs):
-        return await _R._get_instance(ModelClass.from_model(model), self._session, **kwargs)
-
-    async def get_many(self, model, **kwargs):
-        return await _R._get_instances(ModelClass.from_model(model), self._session, **kwargs)
 
 
 async def _seed(session) -> None:

@@ -807,6 +807,29 @@ class TestRequestsPatchIntegration:
 
     @pytest.mark.integration
     @pytest.mark.asyncio
+    async def test_invalid_status_is_rejected_before_the_handler(
+        self,
+        test_client_with_mocks: Any,
+        admin_user_token: Any,
+        authenticated_user_id: Any,
+        monkeypatch: Any,
+    ) -> None:
+        """Test the spec rejects a status outside the enum."""
+        monkeypatch.setenv("GRAVEBOARDS_USE_PRODUCTION_VALIDATOR", "1")
+        test_client = test_client_with_mocks(mock_db=AsyncMock())
+
+        with authenticated_user_id(11111111):
+            headers = {"Authorization": f"Bearer {admin_user_token}"}
+            response = test_client.patch(
+                f"/api/v1/requests/{self.TEST_REQUEST_ID}",
+                json={"status": 99},
+                headers=headers,
+            )
+
+        assert response.status_code == 400
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
     async def test_queue_owner_can_update_request_via_override(
         self, test_client_with_mocks: Any, admin_user_token: Any, authenticated_user_id: Any
     ) -> None:
