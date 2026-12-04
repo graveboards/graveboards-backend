@@ -33,6 +33,7 @@ from .profile_fetcher_task import ProfileFetcherTask
 from .queue import Queue
 from .queue_rule import QueueRule
 from .request import Request
+from .request_status_event import RequestStatusEvent
 from .role import Role
 from .score import Score
 from .score_fetcher_task import ScoreFetcherTask
@@ -59,6 +60,7 @@ __all__ = [
     "Queue",
     "QueueRule",
     "Request",
+    "RequestStatusEvent",
     "Role",
     "Score",
     "ScoreFetcherTask",

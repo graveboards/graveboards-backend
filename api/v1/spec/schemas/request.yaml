@@ -29,6 +29,12 @@ Request:
             type: string
             nullable: true
             description: Reason provided by async validators if request was rejected
+        status_changed_by_user_id:
+            type: integer
+            nullable: true
+            description: >-
+                User who set the current status. Null if the status was never changed or
+                was set automatically.
         beatmapset_snapshot:
             $ref: "./beatmapset_snapshot.yaml#/BeatmapsetSnapshot"
         user_profile:

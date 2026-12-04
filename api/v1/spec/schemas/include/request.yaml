@@ -35,6 +35,9 @@ RequestInclude:
         status:
             type: boolean
             default: true
+        status_changed_by_user_id:
+            type: boolean
+            default: true
         beatmapset_snapshot:
             description:
                 $ref: "./description.yaml#/NestedIncludeDescription"

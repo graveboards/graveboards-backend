@@ -103,6 +103,15 @@ RequestById:
             - ApiKeyAuth: []
         parameters:
             - $ref: "../parameters/path/request.yaml#/RequestId"
+            - name: from_status
+              in: query
+              required: false
+              description: >-
+                  The status the caller saw. If the request has since moved to a status
+                  other than this or the requested one, nothing changes and 409 is returned.
+                  Asking for the status it already has succeeds without a change.
+              schema:
+                  $ref: "../schemas/sub_schemas/request_status.yaml#/RequestStatus"
         requestBody:
             $ref: "../request_bodies/request.yaml#/RequestPatch"
         responses:
@@ -116,6 +125,8 @@ RequestById:
                 $ref: "../responses/403/generic.yaml#/Forbidden"
             404:
                 $ref: "../responses/404/generic.yaml#/NotFound"
+            409:
+                $ref: "../responses/409/generic.yaml#/Conflict"
 
 RequestTasks:
     get:

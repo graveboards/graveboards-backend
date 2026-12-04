@@ -13,6 +13,15 @@ from tests._helpers.data import full_beatmapset_dict
 from tests._helpers.mocks import MockLockCtx, MockSession
 
 
+def _status_change_session(changed: list[int]) -> MagicMock:
+    """A session whose status update reports ``changed`` as the updated request IDs."""
+    result = MagicMock()
+    result.scalars.return_value.all.return_value = changed
+    session = MagicMock()
+    session.execute = AsyncMock(return_value=result)
+    return session
+
+
 class TestRequestsPostIntegration:
     """Integration tests for POST /api/v1/requests endpoint."""
 
@@ -695,7 +704,8 @@ class TestRequestsPatchIntegration:
             return mock_user
 
         mock_db.get = AsyncMock(side_effect=mock_get)
-        mock_db.update = AsyncMock()
+        session = _status_change_session(changed=[self.TEST_REQUEST_ID])
+        mock_db.session = MockSession(session)
 
         test_client = test_client_with_mocks(mock_db=mock_db)
 
@@ -708,7 +718,7 @@ class TestRequestsPatchIntegration:
         assert response.status_code == 200
         data = response.json()
         assert "updated successfully" in data["message"].lower()
-        mock_db.update.assert_called_once()
+        session.execute.assert_awaited_once()
 
     @pytest.mark.integration
     @pytest.mark.asyncio
@@ -790,7 +800,8 @@ class TestRequestsPatchIntegration:
             return mock_user
 
         mock_db.get = AsyncMock(side_effect=mock_get)
-        mock_db.update = AsyncMock()
+        session = _status_change_session(changed=[self.TEST_REQUEST_ID])
+        mock_db.session = MockSession(session)
 
         test_client = test_client_with_mocks(mock_db=mock_db)
 
@@ -803,6 +814,187 @@ class TestRequestsPatchIntegration:
         assert response.status_code == 200
         data = response.json()
         assert "updated successfully" in data["message"].lower()
+
+
+class TestRequestsStatusPermissions:
+    """Who may set which status through PATCH /api/v1/requests/{id}."""
+
+    REQUESTER_ID = 12345678
+    STAFF_ID = 99999999
+
+    def _patch(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        *,
+        caller: int,
+        current: int,
+        target: int,
+        changed_by: int | None = None,
+        groups: list[dict[str, Any]] | None = None,
+        updated: bool = True,
+        from_status: int | None = None,
+    ) -> tuple[Any, MagicMock]:
+        from app.database.models import BeatmapsetSnapshot, Profile, Queue, Request
+        from app.database.schemas import RequestSchema
+        from app.security import generate_token
+
+        mock_request = RequestSchema.model_validate(
+            {
+                "id": 1,
+                "user_id": self.REQUESTER_ID,
+                "beatmapset_id": 35965,
+                "beatmapset_snapshot_id": 7,
+                "queue_id": 1,
+                "status": current,
+                "status_changed_by_user_id": changed_by,
+                "mv_checked": False,
+            }
+        )
+        mock_request.queue = MagicMock(id=1)
+        session = _status_change_session(changed=[1] if updated else [])
+
+        async def mock_get(model: Any, **kwargs: Any) -> Any:
+            if model == Request:
+                return mock_request
+            if model == Queue:
+                return MagicMock(id=1) if caller == self.STAFF_ID else None
+            if model == Profile:
+                return MagicMock(groups=groups)
+            if model == BeatmapsetSnapshot:
+                return MagicMock(beatmap_snapshots=[MagicMock(mode="osu")])
+            return MagicMock(id=caller, roles=[])
+
+        mock_db = AsyncMock()
+        mock_db.get = AsyncMock(side_effect=mock_get)
+        mock_db.session = MockSession(session)
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with authenticated_user_id(caller):
+            response = test_client.patch(
+                "/api/v1/requests/1",
+                params={} if from_status is None else {"from_status": from_status},
+                json={"status": target},
+                headers={"Authorization": f"Bearer {generate_token(caller)}"},
+            )
+
+        return response, session
+
+    @pytest.mark.integration
+    @pytest.mark.parametrize(
+        ("current", "target", "changed_by"),
+        [(0, -2, None), (-2, 0, REQUESTER_ID)],
+        ids=["cancel-pending", "reopen-own-cancellation"],
+    )
+    def test_requester_allowed(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        current: int,
+        target: int,
+        changed_by: int | None,
+    ) -> None:
+        response, session = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.REQUESTER_ID,
+            current=current,
+            target=target,
+            changed_by=changed_by,
+        )
+
+        assert response.status_code == 200
+        session.execute.assert_awaited_once()
+
+    @pytest.mark.integration
+    @pytest.mark.parametrize(
+        ("current", "target", "changed_by"),
+        [(1, -2, None), (0, 1, None), (-2, 0, STAFF_ID)],
+        ids=["cancel-accepted", "accept-own", "reopen-queue-cancellation"],
+    )
+    def test_requester_refused(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        current: int,
+        target: int,
+        changed_by: int | None,
+    ) -> None:
+        response, session = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.REQUESTER_ID,
+            current=current,
+            target=target,
+            changed_by=changed_by,
+        )
+
+        assert response.status_code == 403
+        session.execute.assert_not_awaited()
+
+    @pytest.mark.integration
+    @pytest.mark.parametrize(
+        ("groups", "expected"),
+        [([{"identifier": "bng", "playmodes": ["osu"]}], 200), (None, 403)],
+        ids=["nominator", "not-a-nominator"],
+    )
+    def test_nomination_requires_a_nominating_group(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        groups: list[dict[str, Any]] | None,
+        expected: int,
+    ) -> None:
+        response, _ = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.STAFF_ID,
+            current=2,
+            target=3,
+            groups=groups,
+        )
+
+        assert response.status_code == expected
+
+    @pytest.mark.integration
+    def test_conflict_when_the_status_changed_meanwhile(
+        self, test_client_with_mocks: Any, authenticated_user_id: Any
+    ) -> None:
+        response, _ = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.REQUESTER_ID,
+            current=0,
+            target=-2,
+            updated=False,
+        )
+
+        assert response.status_code == 409
+
+    @pytest.mark.integration
+    @pytest.mark.parametrize(
+        ("from_status", "expected"), [(-2, 200), (0, 409)], ids=["current", "stale"]
+    )
+    def test_change_chosen_from_a_stale_status_is_refused(
+        self,
+        test_client_with_mocks: Any,
+        authenticated_user_id: Any,
+        from_status: int,
+        expected: int,
+    ) -> None:
+        # Staff still see a pending request the requester has since cancelled.
+        response, session = self._patch(
+            test_client_with_mocks,
+            authenticated_user_id,
+            caller=self.STAFF_ID,
+            current=-2,
+            target=1,
+            changed_by=self.REQUESTER_ID,
+            from_status=from_status,
+        )
+
+        assert response.status_code == expected
+        assert session.execute.await_count == (1 if expected == 200 else 0)
 
 
 # Unit tests

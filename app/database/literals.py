@@ -8,5 +8,7 @@ __all__ = ["RequestStatusIntLiteral", "RequestStatusLiteral", "RoleNameLiteral"]
 
 
 RoleNameLiteral = Literal["admin"]
-RequestStatusLiteral = Literal["rejected", "pending", "accepted"]
-RequestStatusIntLiteral = Literal[-1, 0, 1]
+RequestStatusLiteral = Literal[
+    "cancelled", "rejected", "pending", "accepted", "modded", "nominated", "ranked", "on_hold"
+]
+RequestStatusIntLiteral = Literal[-2, -1, 0, 1, 2, 3, 4, 5]

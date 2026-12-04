@@ -151,7 +151,16 @@ def grouping_expression(
         if grouping == "status":
             return _choices(
                 Request.status,
-                [("0", "Pending"), ("1", "Accepted"), ("-1", "Rejected")],
+                [
+                    ("0", "Pending"),
+                    ("5", "On Hold"),
+                    ("1", "Accepted"),
+                    ("2", "Modded"),
+                    ("3", "Nominated"),
+                    ("4", "Ranked"),
+                    ("-1", "Rejected"),
+                    ("-2", "Cancelled"),
+                ],
                 "Unknown status",
             )
         if grouping == "age":

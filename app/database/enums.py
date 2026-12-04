@@ -24,11 +24,16 @@ class RoleName(StrEnum):
 
 
 class RequestStatus(IntEnum):
-    """Lifecycle statuses of a queue request."""
+    """Lifecycle statuses of a queue request. The numbers are identifiers, not a ranking."""
 
+    CANCELLED = -2
     REJECTED = -1
     PENDING = 0
     ACCEPTED = 1
+    MODDED = 2
+    NOMINATED = 3
+    RANKED = 4
+    ON_HOLD = 5
 
 
 class FilterOperator(Enum):

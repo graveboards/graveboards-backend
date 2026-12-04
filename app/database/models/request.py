@@ -45,6 +45,9 @@ class Request(Base):
     )
     status: Mapped[int] = mapped_column(Integer, default=0)
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Who set the current status; None if never changed or changed automatically. Not a
+    # foreign key: a second one to users would make the user relationships ambiguous.
+    status_changed_by_user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     # Relationships
     beatmapset_snapshot: Mapped[BeatmapsetSnapshot] = relationship(
