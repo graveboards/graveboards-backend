@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from app.database import PostgresqlDB
 from app.database.enums import RoleName
 from app.database.models import ModelClass, Queue, Request
-from app.database.queue_access import can_read_queue, request_visibility_where
+from app.database.queue_access import can_read_queue, can_read_request, request_visibility_where
 from app.database.roles import is_admin
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase1_runner import Phase1Runner
@@ -34,7 +34,7 @@ from app.observability.logging import get_logger
 from app.osu_api import OsuAPIClient
 from app.redis_client import ChannelName, Namespace, RedisClient
 from app.redis_client.models import QueueRequestHandlerTask
-from app.security import ownership_authorization, role_authorization, with_authenticated_user_id
+from app.security import role_authorization, with_authenticated_user_id
 from app.security.overrides import queue_manager_override, queue_owner_override
 from app.spec import get_include_schema
 
@@ -89,12 +89,9 @@ async def search(_caller_user_id: int | None = None, **kwargs: Any) -> APIRespon
     return requests_data, 200, {"Content-Type": "application/json"}
 
 
-@ownership_authorization(
-    resource_id_lookup="request_id",
-    resource_model=Request,
-)
+@with_authenticated_user_id()
 @api_query(ModelClass.REQUEST)
-async def get(request_id: int, **_kwargs: Any) -> APIResponse:
+async def get(request_id: int, _caller_user_id: int | None = None, **kwargs: Any) -> APIResponse:
     """Get a single request by ID.
 
     Returns:
@@ -102,15 +99,15 @@ async def get(request_id: int, **_kwargs: Any) -> APIResponse:
     """
     db: PostgresqlDB = request.state.db
 
-    request_ = await db.get(Request, id=request_id, **_kwargs)
+    request_ = await db.get(Request, id=request_id, **kwargs)
 
-    if not request_:
+    if not request_ or not await can_read_request(db, request_, _caller_user_id):
         raise NotFound(f"Request with ID '{request_id}' not found")
 
     include = build_pydantic_include(
         obj=request_,
         include_schema=get_include_schema(ModelClass.REQUEST),
-        request_include=_kwargs.get("_include"),
+        request_include=kwargs.get("_include"),
     )
 
     request_data = RequestSchema.model_validate(request_).model_dump(include=include)

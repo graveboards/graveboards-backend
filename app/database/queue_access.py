@@ -62,6 +62,23 @@ async def request_visibility_where(
     return Request.queue_id == queue_id
 
 
+async def can_read_request(
+    db: PostgresqlDB,
+    request: Request,
+    caller_user_id: int | None,
+) -> bool:
+    """Whether a caller may read a specific request and its nested data.
+
+    The submitter may always read their own request. Otherwise a request inherits
+    its queue's read policy.
+    """
+    if caller_user_id is not None and request.user_id == caller_user_id:
+        return True
+
+    queue = await db.get(Queue, id=request.queue_id)
+    return queue is not None and await can_read_queue(db, queue, caller_user_id)
+
+
 async def can_read_queue(
     db: PostgresqlDB,
     queue: Queue,

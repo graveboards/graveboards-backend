@@ -10,6 +10,7 @@ from connexion import request
 from connexion.exceptions import Forbidden
 
 from app.database.roles import is_admin
+from app.exceptions import NotFound
 
 from .utils import get_authenticated_user_id, get_value, strip_auth_info
 
@@ -63,6 +64,8 @@ def ownership_authorization(
     ------
         ValueError:
             If decorator contract is violated or ownership cannot be resolved.
+        NotFound:
+            If the resource being authorized does not exist.
         Forbidden:
             If the user does not own the resource.
     """
@@ -148,6 +151,8 @@ async def _resolve_resource_owner(
 
     Raises:
     ------
+        NotFound:
+            If the resource does not exist.
         ValueError:
             If the owner ID cannot be resolved.
     """
@@ -169,7 +174,7 @@ async def _resolve_resource_owner(
 
         resource = await db.get(resource_model, id=resource_id)
         if resource is None:
-            raise ValueError(f"Resource with ID '{resource_id}' not found")
+            raise NotFound(f"Resource with ID '{resource_id}' not found")
 
         try:
             return int(get_value(resource, resource_user_id_lookup))

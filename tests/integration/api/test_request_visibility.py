@@ -256,6 +256,47 @@ async def test_private_queue_requests_are_not_exposed_through_http(
 
 
 @pytest.mark.asyncio
+async def test_private_queue_get_is_not_found_for_outsiders(visibility_db, authenticated_user_id):
+    app = _app(visibility_db)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+
+        async def get_as(user_id: int, path: str):
+            with authenticated_user_id(user_id):
+                return await client.get(
+                    path, headers={"Authorization": f"Bearer {generate_token(user_id)}"}
+                )
+
+        assert (await get_as(OUTSIDER, f"/api/v1/queues/{PRIVATE_QUEUE}")).status_code == 404
+        assert (await get_as(OWNER, f"/api/v1/queues/{PRIVATE_QUEUE}")).status_code == 200
+        assert (await get_as(ADMIN, f"/api/v1/queues/{PRIVATE_QUEUE}")).status_code == 200
+        assert (await get_as(OUTSIDER, f"/api/v1/queues/{UNLISTED_QUEUE}")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_request_get_follows_queue_visibility(visibility_db, authenticated_user_id):
+    app = _app(visibility_db)
+
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+
+        async def get_as(user_id: int, request_id: int):
+            with authenticated_user_id(user_id):
+                return await client.get(
+                    f"/api/v1/requests/{request_id}",
+                    headers={"Authorization": f"Bearer {generate_token(user_id)}"},
+                )
+
+        assert (await get_as(OUTSIDER, PUBLIC_REQUEST)).status_code == 200
+        assert (await get_as(OUTSIDER, UNLISTED_REQUEST)).status_code == 200
+        assert (await get_as(OUTSIDER, PRIVATE_REQUEST)).status_code == 404
+        assert (await get_as(OUTSIDER, 999999)).status_code == 404
+        assert (await get_as(OWNER, PRIVATE_REQUEST)).status_code == 200
+        assert (await get_as(MANAGER, PRIVATE_REQUEST)).status_code == 200
+        assert (await get_as(SUBMITTER, PRIVATE_REQUEST)).status_code == 200
+        assert (await get_as(ADMIN, PRIVATE_REQUEST)).status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_request_search_applies_queue_visibility(visibility_db):
     app = _app(visibility_db)
     headers = {"Authorization": f"Bearer {generate_token(OUTSIDER)}"}

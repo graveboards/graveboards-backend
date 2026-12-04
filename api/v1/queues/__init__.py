@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from connexion import request
-from connexion.exceptions import Forbidden
 
 from api.decorators import api_query
 from api.grouping import grouped_response
@@ -91,12 +90,7 @@ async def get(queue_id: int, _caller_user_id: int | None = None, **kwargs: Any) 
         raise NotFound(f"Queue with ID '{queue_id}' not found")
 
     if not await can_read_queue(db, queue, _caller_user_id):
-        # TODO(2026-07-17): this leaks the existence of private queues via 403 vs
-        # 404 on NotFound. Migrate to 404 once queue IDs are non-sequential
-        # (sequential integer IDs make private queues trivially enumerable even
-        # behind a privacy-preserving 404) - see the visibility-enforcement
-        # incident from this date for context.
-        raise Forbidden("You are not authorized to view this queue")
+        raise NotFound(f"Queue with ID '{queue_id}' not found")
 
     include = build_pydantic_include(
         obj=queue,

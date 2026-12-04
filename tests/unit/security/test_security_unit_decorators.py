@@ -5,10 +5,12 @@ Tests the decorator logic and configuration behavior without full HTTP stack.
 """
 
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from app.database.enums import RoleName
+from app.exceptions import NotFound
 from app.security.decorators import ownership_authorization, role_authorization
 
 
@@ -82,6 +84,37 @@ class TestOwnershipAuthorizationConfiguration:
 
         with pytest.raises(ValueError, match="must be async"):
             ownership_authorization()(func)
+
+    @pytest.mark.asyncio
+    async def test_missing_resource_raises_not_found(self) -> None:
+        """A missing resource is a 404, not an unresolvable owner error."""
+
+        @ownership_authorization(resource_id_lookup="request_id", resource_model=MagicMock)
+        async def endpoint(**kwargs: Any) -> tuple[dict[str, str], int]:
+            return ({"data": "success"}, 200)
+
+        db = AsyncMock()
+        db.get = AsyncMock(return_value=None)
+
+        fake_request = MagicMock()
+        fake_request.state.db = db
+
+        with (
+            patch(
+                "app.security.decorators.ownership_authorization.get_authenticated_user_id",
+                return_value=2,
+            ),
+            patch(
+                "app.security.decorators.ownership_authorization.is_admin",
+                new=AsyncMock(return_value=False),
+            ),
+            patch.dict(
+                "app.security.decorators.ownership_authorization.__dict__",
+                {"request": fake_request},
+            ),
+        ):
+            with pytest.raises(NotFound):
+                await endpoint(request_id=1)
 
 
 # Security-disabled behavior (role_authorization now runs its real DB-backed role

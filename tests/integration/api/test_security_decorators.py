@@ -340,10 +340,10 @@ class TestOwnershipAuthorizationFailure:
 
     @pytest.mark.integration
     @pytest.mark.asyncio
-    async def test_user_cannot_get_request_by_id_without_ownership(
+    async def test_user_cannot_get_request_by_id_on_private_queue(
         self, test_client_with_mocks: Any
     ) -> None:
-        """Test that user gets 403 when trying to access request they don't own."""
+        """A caller who is neither the submitter nor a queue manager gets 404."""
 
         mock_db = AsyncMock()
 
@@ -357,6 +357,11 @@ class TestOwnershipAuthorizationFailure:
         }
         mock_request = RequestSchema.model_validate(request_data)
 
+        mock_queue = MagicMock()
+        mock_queue.id = 1
+        mock_queue.user_id = 99999999
+        mock_queue.visibility = 2
+
         mock_user = MagicMock()
         mock_user.id = 12345678
         mock_user.roles = []
@@ -364,6 +369,8 @@ class TestOwnershipAuthorizationFailure:
         async def mock_get(model: Any, **kwargs: Any) -> Any:
             if model.__name__ == "Request":
                 return mock_request
+            if model.__name__ == "Queue":
+                return None if "_where" in kwargs else mock_queue
             return mock_user
 
         mock_db.get = AsyncMock(side_effect=mock_get)
@@ -378,12 +385,8 @@ class TestOwnershipAuthorizationFailure:
                 headers={"Authorization": f"Bearer {generate_token(12345678)}"},
             )
 
-        assert response.status_code == 403
-        data = response.json()
-        assert (
-            "forbidden" in data.get("detail", "").lower()
-            or "not authorized" in data.get("detail", "").lower()
-        )
+        assert response.status_code == 404
+        assert "not found" in response.json()["detail"].lower()
 
 
 class TestOwnershipAuthorizationAdminOverride:

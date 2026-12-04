@@ -72,8 +72,6 @@ RequestById:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
             401:
                 $ref: "../responses/401/generic.yaml#/Unauthorized"
-            403:
-                $ref: "../responses/403/generic.yaml#/Forbidden"
             404:
                 $ref: "../responses/404/generic.yaml#/NotFound"
 
