@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.database.models import Queue, Request
 from app.database.queue_access import is_queue_owner_or_manager
+from app.exceptions import NotFound
 from app.utils import get_nested_value
 
 if TYPE_CHECKING:
@@ -96,14 +97,24 @@ async def queue_manager_or_requester_override(
     -------
         ``True`` if the authenticated user owns or manages the request's queue, or made
         the request; otherwise ``False``.
-    """
-    if await queue_manager_override(db, authenticated_user_id_lookup, from_request=True, **kwargs):
-        return True
 
-    request = await db.get(Request, id=kwargs["request_id"])
+    Raises:
+    ------
+        NotFound:
+            If the request does not exist, so the endpoint can answer 404 instead of
+            confirming existence to some callers and not others.
+    """
+    request = await db.get(Request, id=kwargs["request_id"], _include={"queue": True})
+
+    if request is None:
+        raise NotFound(f"Request with ID '{kwargs['request_id']}' not found")
+
     authenticated_user_id = get_nested_value(kwargs, authenticated_user_id_lookup)
 
-    return request is not None and bool(request.user_id == authenticated_user_id)
+    if request.user_id == authenticated_user_id:
+        return True
+
+    return await is_queue_owner_or_manager(db, request.queue_id, authenticated_user_id)
 
 
 async def queue_manager_override(

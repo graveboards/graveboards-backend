@@ -725,18 +725,33 @@ class TestRequestsPatchIntegration:
     async def test_non_admin_gets_forbidden_on_request_patch(
         self, test_client_with_mocks: Any, admin_user_token: Any, authenticated_user_id: Any
     ) -> None:
-        """Test non-admin user gets 403 Forbidden on request patch."""
+        """Test non-admin user gets 403 Forbidden on another user's request."""
         from app.database.models import Queue, Request
+        from app.database.schemas import RequestSchema
         from app.security import generate_token
 
         mock_db = AsyncMock()
+
+        mock_request = RequestSchema.model_validate(
+            {
+                "id": self.TEST_REQUEST_ID,
+                "user_id": 12345678,
+                "beatmapset_id": 35965,
+                "queue_id": 1,
+                "status": 0,
+                "mv_checked": False,
+            }
+        )
+        mock_request.queue = MagicMock(id=1, user_id=12345678)
 
         mock_user = MagicMock()
         mock_user.id = 99999999
         mock_user.roles = []
 
         async def mock_get(model: Any, **kwargs: Any) -> Any:
-            if model in (Request, Queue):
+            if model == Request:
+                return mock_request
+            if model == Queue:
                 return None
             return mock_user
 
@@ -756,6 +771,39 @@ class TestRequestsPatchIntegration:
             "forbidden" in data.get("detail", "").lower()
             or "not authorized" in data.get("detail", "").lower()
         )
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    async def test_missing_request_is_not_found(
+        self, test_client_with_mocks: Any, authenticated_user_id: Any
+    ) -> None:
+        """Test a missing request is 404 for callers who are not admins."""
+        from app.database.models import Request
+        from app.security import generate_token
+
+        mock_db = AsyncMock()
+
+        mock_user = MagicMock()
+        mock_user.id = 99999999
+        mock_user.roles = []
+
+        async def mock_get(model: Any, **kwargs: Any) -> Any:
+            if model == Request:
+                return None
+            return mock_user
+
+        mock_db.get = AsyncMock(side_effect=mock_get)
+
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with authenticated_user_id(99999999):
+            headers = {"Authorization": f"Bearer {generate_token(99999999)}"}
+            response = test_client.patch(
+                "/api/v1/requests/999999", json={"status": 1}, headers=headers
+            )
+
+        assert response.status_code == 404
+        assert "not found" in response.json()["detail"].lower()
 
     @pytest.mark.integration
     @pytest.mark.asyncio
