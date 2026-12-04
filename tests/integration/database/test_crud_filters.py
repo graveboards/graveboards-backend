@@ -48,6 +48,7 @@ async def test_description_filter_executes_against_text(db_session: Any) -> None
             BeatmapsetListing.beatmapset_snapshot_id == BeatmapsetSnapshot.id,
         ),
         _filters={"description": {"eq": "alpha"}},
+        _where=BeatmapsetSnapshot.beatmapset_id.in_([1001, 1002]),
     )
 
     results = list((await db_session.scalars(stmt)).all())
@@ -67,6 +68,7 @@ async def test_description_sorting_executes_against_text(db_session: Any) -> Non
             BeatmapsetListing.beatmapset_snapshot_id == BeatmapsetSnapshot.id,
         ),
         _sorting=[{"field": "BeatmapsetSnapshot.description", "order": "desc"}],
+        _where=BeatmapsetSnapshot.beatmapset_id.in_([1001, 1002]),
     )
 
     results = list((await db_session.scalars(stmt)).all())
