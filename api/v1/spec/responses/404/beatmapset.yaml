@@ -1,0 +1,13 @@
+AudioUnavailable:
+    description: Full audio is not available
+    content:
+        application/json:
+            schema:
+                type: object
+                properties:
+                    state:
+                        type: string
+                        enum: [unavailable]
+                    reason:
+                        type: string
+                        nullable: true

@@ -1,0 +1,7 @@
+BeatmapIdQuery:
+    name: beatmap_id
+    description: osu! beatmap ID whose audio should be derived
+    in: query
+    required: true
+    schema:
+        type: integer

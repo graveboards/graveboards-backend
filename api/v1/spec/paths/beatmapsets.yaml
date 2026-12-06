@@ -175,3 +175,36 @@ BeatmapsetTagById:
                 $ref: "../responses/400/generic.yaml#/BadRequest"
             404:
                 $ref: "../responses/404/generic.yaml#/NotFound"
+
+BeatmapsetById-Audio:
+    get:
+        summary: Returns the cached full audio for a beatmapset
+        tags:
+            - Beatmapsets
+        security:
+            - BearerAuth: []
+        parameters:
+            - $ref: "../parameters/path/beatmapset.yaml#/BeatmapsetId"
+            - $ref: "../parameters/query/beatmap.yaml#/BeatmapIdQuery"
+        responses:
+            200:
+                $ref: "../responses/200/beatmapset.yaml#/AudioFile"
+            202:
+                $ref: "../responses/202/beatmapset.yaml#/AudioPending"
+            404:
+                $ref: "../responses/404/beatmapset.yaml#/AudioUnavailable"
+
+BeatmapsetById-AudioStatus:
+    get:
+        summary: Returns the full audio preparation status for a beatmapset
+        tags:
+            - Beatmapsets
+        security:
+            - BearerAuth: []
+        parameters:
+            - $ref: "../parameters/path/beatmapset.yaml#/BeatmapsetId"
+        responses:
+            200:
+                $ref: "../responses/200/beatmapset.yaml#/AudioStatus"
+            404:
+                $ref: "../responses/404/generic.yaml#/NotFound"

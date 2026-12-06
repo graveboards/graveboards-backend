@@ -52,3 +52,36 @@ BeatmapsetUpdated:
                             properties:
                                 beatmap_id:
                                     type: integer
+
+AudioFile:
+    description: Full beatmap audio as Ogg Opus
+    headers:
+        Content-Disposition:
+            description: Inline file information
+            schema:
+                type: string
+    content:
+        audio/ogg:
+            schema:
+                type: string
+                format: binary
+
+AudioStatus:
+    description: Full audio preparation status
+    content:
+        application/json:
+            schema:
+                type: object
+                properties:
+                    state:
+                        type: string
+                        enum: [idle, pending, ready, unavailable]
+                    source:
+                        type: string
+                        nullable: true
+                    reason:
+                        type: string
+                        nullable: true
+                    url:
+                        type: string
+                        nullable: true

@@ -73,6 +73,12 @@
 /beatmapsets/{beatmapset_id}/snapshots/{snapshot_number}/zip:
     $ref: "./beatmapsets.yaml#/BeatmapsetById-SnapshotByNumber-Zip"
 
+/beatmapsets/{beatmapset_id}/audio:
+    $ref: "./beatmapsets.yaml#/BeatmapsetById-Audio"
+
+/beatmapsets/{beatmapset_id}/audio/status:
+    $ref: "./beatmapsets.yaml#/BeatmapsetById-AudioStatus"
+
 /beatmapsets/listings:
     $ref: "./beatmapsets.yaml#/BeatmapsetListings"
 

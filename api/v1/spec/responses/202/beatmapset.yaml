@@ -1,0 +1,15 @@
+AudioPending:
+    description: Full audio is being prepared
+    content:
+        application/json:
+            schema:
+                type: object
+                properties:
+                    state:
+                        type: string
+                        enum: [pending]
+                    source:
+                        type: string
+                        enum: [beatconnect-cache, beatconnect-download, unknown]
+                    retry_after:
+                        type: integer
