@@ -277,12 +277,18 @@ async def _ensure_engine() -> AsyncEngine:
         _engine_loop = loop
 
     if not _tables_ready:
+        from sqlalchemy import text
         from sqlalchemy.exc import IntegrityError, OperationalError
 
         from app.database.models import Base
 
         try:
             async with _engine.begin() as conn:
+                # xdist workers share one fresh database; serialize schema creation
+                # so no worker runs a test against a partially created schema.
+                await conn.execute(
+                    text("SELECT pg_advisory_xact_lock(hashtext('graveboards_test_schema'))")
+                )
                 await conn.run_sync(Base.metadata.create_all)
         except (IntegrityError, OperationalError):  # fmt: skip
             pass
@@ -333,6 +339,10 @@ def _run_async_teardown() -> None:
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Clean up the cached engine after the entire test session."""
+    # xdist workers share one database; a worker that finishes early must not
+    # drop the schema while the remaining workers are still using it.
+    if hasattr(session.config, "workerinput"):
+        return
     _run_async_teardown()
 
 
