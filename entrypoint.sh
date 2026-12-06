@@ -18,4 +18,8 @@ wait_for() {
 wait_for "$POSTGRESQL_HOST:$POSTGRESQL_PORT"
 wait_for "$REDIS_HOST:$REDIS_PORT"
 
+if [ -n "$TMPDIR" ]; then
+  mkdir -p "$TMPDIR"
+fi
+
 exec "$@"

@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
+from .audio import AudioManager
 from .bootstrap import SetupRunner
 from .config import CONFIG, get_security_enabled
 from .daemon import Daemon
@@ -51,6 +52,7 @@ async def lifespan(_app: ConnexionMiddleware) -> AsyncGenerator[dict[str, Any]]:
 
     rc = RedisClient()
     db = PostgresqlDB()
+    audio = AudioManager(rc)
 
     cleanup_runner = SetupRunner(CONFIG.bootstrap, rc=rc)
     await cleanup_runner.cleanup_stale_tasks()
@@ -60,8 +62,9 @@ async def lifespan(_app: ConnexionMiddleware) -> AsyncGenerator[dict[str, Any]]:
     daemon_task = asyncio.create_task(daemon_app.serve_forever(), name="Daemon Task")
 
     try:
-        yield {"rc": rc, "db": db, "daemon": daemon_app}
+        yield {"rc": rc, "db": db, "daemon": daemon_app, "audio": audio}
     finally:
+        await audio.shutdown()
         await daemon_app.stop()
         await daemon_app.wait_stopped()
 

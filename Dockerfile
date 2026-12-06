@@ -43,8 +43,13 @@ ENV GIT_COMMIT=${GIT_COMMIT}
 
 WORKDIR /app
 
+# The container root is read-only in production; point temp files at the
+# writable instance volume so ffmpeg and tempfile have somewhere to work.
+ENV TMPDIR=/app/instance/audio/.tmp
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    ffmpeg \
     libpq5 \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
@@ -79,6 +84,7 @@ WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
+    ffmpeg \
     libpq5 \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get clean
