@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from connexion import request
 from starlette.responses import FileResponse
 
-from app.config import FULL_AUDIO_ENABLED
+from app.audio.settings import FULL_AUDIO_ENABLED
 from app.exceptions import NotFound
 
 if TYPE_CHECKING:

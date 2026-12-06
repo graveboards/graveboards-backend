@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 import httpx
 
-from app.config import (
+from app.audio.settings import (
     AUDIO_CACHE_DIR,
     AUDIO_FETCH_TIMEOUT_SECONDS,
     AUDIO_MAX_SOURCE_BYTES,
