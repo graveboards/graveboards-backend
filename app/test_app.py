@@ -179,6 +179,31 @@ class MockDatabaseMiddleware:
         await self.app(scope, receive, send)
 
 
+class MockAudioMiddleware:
+    """Injects a mock AudioManager into request.state.audio for tests."""
+
+    def __init__(self, app: Starlette, mock_audio: Any = None) -> None:
+        self.app = app
+        self.mock_audio = mock_audio
+
+    async def __call__(self, scope: dict[str, Any], receive: Receive, send: Send) -> None:
+        """Process an ASGI request with a mock audio manager."""
+        from unittest.mock import AsyncMock, MagicMock
+
+        from app.audio import AudioManager
+
+        if self.mock_audio is not None:
+            audio = self.mock_audio
+        else:
+            audio = AsyncMock(spec=AudioManager)
+            audio.get_status = AsyncMock(return_value={"state": "idle"})
+            audio.request = AsyncMock(return_value={"state": "pending", "source": "unknown"})
+            audio.cache_path = MagicMock()
+
+        scope["state"]["audio"] = audio
+        await self.app(scope, receive, send)
+
+
 def get_debug_api_key() -> str:
     """Get or generate a debug API key for testing."""
     if DEBUG_API_KEY:
@@ -218,7 +243,11 @@ class TestApiKeySecurityHandler(ApiKeySecurityHandler):  # type: ignore[misc]
         return wrapper
 
 
-def create_test_app(mock_rc: Any = None, mock_db: Any = None) -> AsyncApp:
+def create_test_app(
+    mock_rc: Any = None,
+    mock_db: Any = None,
+    mock_audio: Any = None,
+) -> AsyncApp:
     """Create a minimal Connexion app for testing.
 
     This creates an app without:
@@ -230,6 +259,7 @@ def create_test_app(mock_rc: Any = None, mock_db: Any = None) -> AsyncApp:
     Args:
         mock_rc: Optional custom Redis mock to inject into MockRedisMiddleware
         mock_db: Optional custom database mock to inject into MockDatabaseMiddleware
+        mock_audio: Optional custom AudioManager mock to inject into MockAudioMiddleware
     """
     _patch_connexion_request_injection()
 
@@ -253,6 +283,9 @@ def create_test_app(mock_rc: Any = None, mock_db: Any = None) -> AsyncApp:
     )
     connexion_app.add_middleware(
         MockDatabaseMiddleware, position=MiddlewarePosition.BEFORE_EXCEPTION, mock_db=mock_db
+    )
+    connexion_app.add_middleware(
+        MockAudioMiddleware, position=MiddlewarePosition.BEFORE_EXCEPTION, mock_audio=mock_audio
     )
 
     class NoopRequestBodyValidator:

@@ -462,12 +462,14 @@ def _patch_all_auth_modules(user_id: int) -> ExitStack:
     return stack
 
 
-def test_client_with_mocks_factory(request: Any, mock_rc: Any = None, mock_db: Any = None) -> Any:
+def test_client_with_mocks_factory(
+    request: Any, mock_rc: Any = None, mock_db: Any = None, mock_audio: Any = None
+) -> Any:
     from starlette.testclient import TestClient
 
     from app.test_app import create_test_app
 
-    return TestClient(create_test_app(mock_rc=mock_rc, mock_db=mock_db))
+    return TestClient(create_test_app(mock_rc=mock_rc, mock_db=mock_db, mock_audio=mock_audio))
 
 
 @pytest.fixture(scope="session")
