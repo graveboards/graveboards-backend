@@ -1,0 +1,8 @@
+FromStatus:
+    name: from_status
+    description: >-
+        The status the caller saw. If the request has since moved to a different status,
+        the change is refused with 409 instead of overwriting the newer status.
+    in: query
+    schema:
+        $ref: "../../schemas/sub_schemas/request_status.yaml#/RequestStatus"
