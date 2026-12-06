@@ -54,12 +54,25 @@ BeatmapsetUpdated:
                                     type: integer
 
 AudioFile:
-    description: Full beatmap audio as Ogg Opus
+    description: >
+        Full beatmap audio as Ogg Opus (64 kbps VBR). The response supports
+        HTTP Range requests and may be cached for the session.
     headers:
         Content-Disposition:
             description: Inline file information
             schema:
                 type: string
+            example: inline; filename=39804.ogg
+        Accept-Ranges:
+            description: Range support for seeking
+            schema:
+                type: string
+            example: bytes
+        Cache-Control:
+            description: Client cache policy
+            schema:
+                type: string
+            example: private, max-age=604800
     content:
         audio/ogg:
             schema:
@@ -67,21 +80,59 @@ AudioFile:
                 format: binary
 
 AudioStatus:
-    description: Full audio preparation status
+    description: >
+        Current preparation state. Poll this after receiving a 202 from the
+        audio endpoint. `ready` means the audio endpoint now returns the file.
     content:
         application/json:
             schema:
                 type: object
+                required: [state]
                 properties:
                     state:
                         type: string
                         enum: [idle, pending, ready, unavailable]
+                        description: >
+                            `idle` means no job has started; call the audio
+                            endpoint to start one. `pending` means preparation
+                            is in progress. `ready` means the file is cached.
+                            `unavailable` means preparation failed or no source
+                            exists; the result is negative-cached for one hour.
                     source:
                         type: string
                         nullable: true
+                        enum: [beatconnect-cache, beatconnect-download, unknown]
+                        description: >
+                            Why the source is being prepared. `beatconnect-cache`
+                            means BeatConnect already has the `.osz` and only
+                            needs to extract and transcode. `beatconnect-download`
+                            means BeatConnect must download the `.osz` from osu!
+                            first. `unknown` means the cache status could not be
+                            determined.
                     reason:
                         type: string
                         nullable: true
+                        description: Machine-readable failure reason when state is `unavailable`.
                     url:
                         type: string
                         nullable: true
+                        description: >
+                            Base audio URL. Append `?beatmap_id=<id>` before
+                            fetching. Present when state is `ready`.
+            examples:
+                idle:
+                    value:
+                        state: idle
+                pending:
+                    value:
+                        state: pending
+                        source: beatconnect-download
+                ready:
+                    value:
+                        state: ready
+                        url: /api/v1/beatmapsets/39804/audio
+                unavailable:
+                    value:
+                        state: unavailable
+                        reason: beatconnect_not_cached
+

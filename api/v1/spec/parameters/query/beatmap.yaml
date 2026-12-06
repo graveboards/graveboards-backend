@@ -1,7 +1,8 @@
 BeatmapIdQuery:
     name: beatmap_id
-    description: osu! beatmap ID whose audio should be derived
+    description: osu! beatmap (difficulty) ID
     in: query
     required: true
     schema:
         type: integer
+    example: 129891

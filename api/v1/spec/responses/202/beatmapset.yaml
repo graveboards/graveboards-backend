@@ -1,9 +1,20 @@
 AudioPending:
-    description: Full audio is being prepared
+    description: >
+        The full audio is being prepared. Keep the short preview clip playing
+        and poll `/api/v1/beatmapsets/{beatmapset_id}/audio/status` every
+        `retry_after` seconds. When the status becomes `ready`, request the
+        audio endpoint again.
+    headers:
+        Retry-After:
+            description: Seconds to wait before polling the status endpoint
+            schema:
+                type: integer
+            example: 2
     content:
         application/json:
             schema:
                 type: object
+                required: [state, source, retry_after]
                 properties:
                     state:
                         type: string
@@ -11,5 +22,28 @@ AudioPending:
                     source:
                         type: string
                         enum: [beatconnect-cache, beatconnect-download, unknown]
+                        description: >
+                            `beatconnect-cache` — BeatConnect has the `.osz`
+                            locally. `beatconnect-download` — BeatConnect must
+                            download the `.osz` first. `unknown` — cache status
+                            could not be determined.
                     retry_after:
                         type: integer
+                        description: Seconds to wait before polling the status endpoint.
+                        example: 2
+            examples:
+                cached:
+                    value:
+                        state: pending
+                        source: beatconnect-cache
+                        retry_after: 2
+                downloading:
+                    value:
+                        state: pending
+                        source: beatconnect-download
+                        retry_after: 2
+                unknown:
+                    value:
+                        state: pending
+                        source: unknown
+                        retry_after: 2

@@ -1,9 +1,12 @@
 AudioUnavailable:
-    description: Full audio is not available
+    description: >
+        The full audio is not available for this beatmapset. Stay on the short
+        preview clip. The result is negative-cached for one hour.
     content:
         application/json:
             schema:
                 type: object
+                required: [state]
                 properties:
                     state:
                         type: string
@@ -11,3 +14,16 @@ AudioUnavailable:
                     reason:
                         type: string
                         nullable: true
+                        description: >
+                            Machine-readable reason, for example
+                            `beatconnect_not_cached`, `beatconnect_unavailable`,
+                            `preparation_failed`, or `disabled`.
+            examples:
+                notCached:
+                    value:
+                        state: unavailable
+                        reason: beatconnect_not_cached
+                failed:
+                    value:
+                        state: unavailable
+                        reason: preparation_failed

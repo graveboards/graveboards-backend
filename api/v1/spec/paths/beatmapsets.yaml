@@ -179,6 +179,16 @@ BeatmapsetTagById:
 BeatmapsetById-Audio:
     get:
         summary: Returns the cached full audio for a beatmapset
+        description: >
+            Returns the full song as Ogg Opus (64 kbps VBR) when it is cached.
+            On the first request, starts a background preparation job and
+            returns 202 with the source and retry interval. While pending, keep
+            the short preview clip playing and poll
+            `/api/v1/beatmapsets/{beatmapset_id}/audio/status`. When the status
+            is `ready`, request this endpoint again to download the file.
+            `beatmap_id` selects the `.osu` file whose `AudioFilename` is used;
+            the audio is cached per beatmapset, so any difficulty in the same
+            set resolves to the same file.
         tags:
             - Beatmapsets
         security:
@@ -191,12 +201,20 @@ BeatmapsetById-Audio:
                 $ref: "../responses/200/beatmapset.yaml#/AudioFile"
             202:
                 $ref: "../responses/202/beatmapset.yaml#/AudioPending"
+            400:
+                $ref: "../responses/400/generic.yaml#/BadRequest"
+            401:
+                $ref: "../responses/401/generic.yaml#/Unauthorized"
             404:
                 $ref: "../responses/404/beatmapset.yaml#/AudioUnavailable"
 
 BeatmapsetById-AudioStatus:
     get:
         summary: Returns the full audio preparation status for a beatmapset
+        description: >
+            Side-effect-free status for the background preparation job. Poll
+            this after a 202 from the audio endpoint. `idle` means no job has
+            started; call the audio endpoint to start one.
         tags:
             - Beatmapsets
         security:
@@ -206,5 +224,6 @@ BeatmapsetById-AudioStatus:
         responses:
             200:
                 $ref: "../responses/200/beatmapset.yaml#/AudioStatus"
-            404:
-                $ref: "../responses/404/generic.yaml#/NotFound"
+            401:
+                $ref: "../responses/401/generic.yaml#/Unauthorized"
+
