@@ -12,12 +12,7 @@ from app.database.request_status import RANKED_BEATMAPSET_STATUSES
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.outcome import RuleOutcome, evaluate_rule
 from app.database.rules.registry import effective_rule_tier, get_validator
-from app.database.rules.validators.metadata import (
-    BeatmapStatsProvider,
-    CreatorIdentityProvider,
-    DurationProvider,
-    SongIdentityProvider,
-)
+from app.database.rules.validators.metadata import METADATA_PROVIDERS
 from app.redis_client import Namespace
 from app.redis_client.models import QueueRequestHandlerTask
 
@@ -29,13 +24,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 __all__ = ["check_request_eligibility"]
-
-_METADATA_PROVIDERS = {
-    "song_identity": SongIdentityProvider,
-    "beatmap_stats": BeatmapStatsProvider,
-    "creator_identity": CreatorIdentityProvider,
-    "duration": DurationProvider,
-}
 
 _HIDDEN_RULE_REASON = "You are not eligible to submit to this queue."
 _DEFERRED_RULE_MESSAGE = "Checked after you submit"
@@ -172,7 +160,7 @@ async def check_request_eligibility(
                 db=db,
                 redis=rc,
                 session=session,
-                metadata_providers=_METADATA_PROVIDERS,
+                metadata_providers=METADATA_PROVIDERS,
             )
 
             for rule in active_rules:

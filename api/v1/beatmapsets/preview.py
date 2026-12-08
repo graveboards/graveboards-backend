@@ -7,11 +7,7 @@ from typing import TYPE_CHECKING, Any
 from connexion import request
 from connexion.exceptions import Forbidden
 
-from app.beatmaps.preview import (
-    fetch_ephemeral_beatmapset,
-    is_beatmapset_archived,
-    serialize_beatmapset_preview,
-)
+from app.beatmaps.preview import load_beatmapset_preview
 from app.security import with_authenticated_user_id
 
 if TYPE_CHECKING:
@@ -35,13 +31,10 @@ async def search(
     rc: RedisClient = request.state.rc
     db: PostgresqlDB = request.state.db
 
-    beatmapset_dict = await fetch_ephemeral_beatmapset(
+    _, payload = await load_beatmapset_preview(
         beatmapset_id,
         rc,
+        db,
         caller_user_id=_caller_user_id,
-        db=db,
     )
-
-    archived = await is_beatmapset_archived(db, beatmapset_id)
-    payload = serialize_beatmapset_preview(beatmapset_dict, is_archived=archived)
     return payload, 200, {"Content-Type": "application/json"}

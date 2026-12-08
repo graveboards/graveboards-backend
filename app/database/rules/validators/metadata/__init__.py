@@ -8,8 +8,16 @@ from app.database.rules.validators.metadata.duration import DurationProvider
 from app.database.rules.validators.metadata.song_identity import SongIdentityProvider
 
 __all__ = [
+    "METADATA_PROVIDERS",
     "BeatmapStatsProvider",
     "CreatorIdentityProvider",
     "DurationProvider",
     "SongIdentityProvider",
 ]
+
+METADATA_PROVIDERS = {
+    "song_identity": SongIdentityProvider,
+    "beatmap_stats": BeatmapStatsProvider,
+    "creator_identity": CreatorIdentityProvider,
+    "duration": DurationProvider,
+}

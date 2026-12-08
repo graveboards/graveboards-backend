@@ -7,11 +7,7 @@ from typing import TYPE_CHECKING, Any
 from connexion import request
 from connexion.exceptions import Forbidden
 
-from app.beatmaps.preview import (
-    fetch_ephemeral_beatmapset,
-    is_beatmapset_archived,
-    serialize_beatmapset_preview,
-)
+from app.beatmaps.preview import load_beatmapset_preview
 from app.database.rules.engine.preflight import check_request_eligibility
 from app.redis_client import (
     REQUEST_CHECK_RATE_LIMIT_MAX,
@@ -54,15 +50,12 @@ async def post(
     beatmapset_id = int(body["beatmapset_id"])
     queue_ids = [int(qid) for qid in body["queue_ids"]]
 
-    beatmapset_dict = await fetch_ephemeral_beatmapset(
+    beatmapset_dict, preview_payload = await load_beatmapset_preview(
         beatmapset_id,
         rc,
+        db,
         caller_user_id=_caller_user_id,
-        db=db,
     )
-
-    archived = await is_beatmapset_archived(db, beatmapset_id)
-    preview_payload = serialize_beatmapset_preview(beatmapset_dict, is_archived=archived)
     eligibility = await check_request_eligibility(
         beatmapset_dict,
         queue_ids,

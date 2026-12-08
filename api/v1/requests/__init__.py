@@ -32,12 +32,7 @@ from app.database.roles import is_admin
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase1_runner import Phase1Runner
 from app.database.rules.engine.stateful import reserve_stateful_rules, rollback_reservations
-from app.database.rules.validators.metadata import (
-    BeatmapStatsProvider,
-    CreatorIdentityProvider,
-    DurationProvider,
-    SongIdentityProvider,
-)
+from app.database.rules.validators.metadata import METADATA_PROVIDERS
 from app.database.schemas import RequestSchema
 from app.exceptions import BadRequest, Conflict, NotFound
 from app.observability.logging import get_logger
@@ -51,13 +46,6 @@ from app.spec import get_include_schema
 from . import check, tasks
 
 __all__ = ["check", "delete", "get", "patch", "post", "search", "tasks"]
-
-_METADATA_PROVIDERS = {
-    "song_identity": SongIdentityProvider,
-    "beatmap_stats": BeatmapStatsProvider,
-    "creator_identity": CreatorIdentityProvider,
-    "duration": DurationProvider,
-}
 
 logger = get_logger(__name__)
 
@@ -262,7 +250,7 @@ async def _run_phase1_checks(
         beatmaps=beatmaps,
         db=db,
         redis=rc,
-        metadata_providers=_METADATA_PROVIDERS,
+        metadata_providers=METADATA_PROVIDERS,
     )
 
     runner = Phase1Runner()

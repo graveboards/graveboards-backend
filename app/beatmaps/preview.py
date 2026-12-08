@@ -33,6 +33,7 @@ logger = get_logger(__name__)
 __all__ = [
     "fetch_ephemeral_beatmapset",
     "is_beatmapset_archived",
+    "load_beatmapset_preview",
     "serialize_beatmapset_preview",
 ]
 
@@ -229,3 +230,26 @@ def serialize_beatmapset_preview(
             for bm in beatmaps
         ],
     }
+
+
+async def load_beatmapset_preview(
+    beatmapset_id: int,
+    rc: RedisClient,
+    db: PostgresqlDB | None,
+    *,
+    caller_user_id: int,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Fetch an ephemeral beatmapset and normalize it into the preview payload.
+
+    Returns the raw beatmapset dict alongside the API payload so callers that also
+    evaluate rules do not parse the same response twice.
+    """
+    beatmapset_dict = await fetch_ephemeral_beatmapset(
+        beatmapset_id,
+        rc,
+        caller_user_id=caller_user_id,
+        db=db,
+    )
+    archived = await is_beatmapset_archived(db, beatmapset_id)
+    payload = serialize_beatmapset_preview(beatmapset_dict, is_archived=archived)
+    return beatmapset_dict, payload

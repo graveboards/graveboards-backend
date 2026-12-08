@@ -16,12 +16,7 @@ from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase2_runner import Phase2Runner
 from app.database.rules.exceptions import RetryableValidationError
 from app.database.rules.registry import effective_rule_tier
-from app.database.rules.validators.metadata import (
-    BeatmapStatsProvider,
-    CreatorIdentityProvider,
-    DurationProvider,
-    SongIdentityProvider,
-)
+from app.database.rules.validators.metadata import METADATA_PROVIDERS
 from app.exceptions import JobAbortedError
 from app.observability.logging import Logger, get_logger
 from app.osu_api.client import OsuAPIClient
@@ -40,13 +35,6 @@ from .service import ChannelScheduledService
 from .service.job import JobLoadInstruction
 
 logger = get_logger(__name__)
-
-_METADATA_PROVIDERS = {
-    "song_identity": SongIdentityProvider,
-    "beatmap_stats": BeatmapStatsProvider,
-    "creator_identity": CreatorIdentityProvider,
-    "duration": DurationProvider,
-}
 
 
 class RuleValidationService(ChannelScheduledService):
@@ -179,7 +167,7 @@ class RuleValidationService(ChannelScheduledService):
             db=self._db,
             redis=self._rc,
             session=session,
-            metadata_providers=_METADATA_PROVIDERS,
+            metadata_providers=METADATA_PROVIDERS,
         )
 
         runner = Phase2Runner()

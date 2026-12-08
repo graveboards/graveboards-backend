@@ -237,7 +237,7 @@ class TestEphemeralBeatmapsetPreview:
         with (
             patch("api.v1.beatmapsets.preview.request", mock_req),
             patch(
-                "api.v1.beatmapsets.preview.fetch_ephemeral_beatmapset",
+                "api.v1.beatmapsets.preview.load_beatmapset_preview",
                 AsyncMock(side_effect=BadGateway("osu down")),
             ),
             pytest.raises(BadGateway),
