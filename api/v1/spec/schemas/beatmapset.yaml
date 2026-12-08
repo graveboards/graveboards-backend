@@ -30,3 +30,97 @@ BeatmapsetShallow:
     # References to this are to be automatically populated on runtime
     title: BeatmapsetShallow
     type: object
+
+BeatmapsetPreview:
+    title: BeatmapsetPreview
+    description: Ephemeral osu! beatmapset preview not persisted to the database
+    type: object
+    required:
+        - beatmapset_id
+        - is_archived
+        - artist
+        - title
+        - creator
+        - user_id
+        - covers
+        - status
+        - ranked
+        - beatmap_snapshots
+    properties:
+        beatmapset_id:
+            type: integer
+        snapshot_number:
+            type: integer
+        is_archived:
+            type: boolean
+        artist:
+            type: string
+        artist_unicode:
+            type: string
+        title:
+            type: string
+        title_unicode:
+            type: string
+        creator:
+            type: string
+        user_id:
+            type: integer
+        user_profile:
+            type: object
+            properties:
+                user_id:
+                    type: integer
+                username:
+                    type: string
+                avatar_url:
+                    type: string
+        covers:
+            type: object
+            additionalProperties:
+                type: string
+        status:
+            type: string
+        ranked:
+            type: integer
+        bpm:
+            type: number
+        genre:
+            type: object
+            nullable: true
+            additionalProperties: true
+        language:
+            type: object
+            nullable: true
+            additionalProperties: true
+        play_count:
+            type: integer
+        favourite_count:
+            type: integer
+        source:
+            type: string
+        submitted_date:
+            type: string
+            format: date-time
+        last_updated:
+            type: string
+            format: date-time
+        ranked_date:
+            type: string
+            format: date-time
+            nullable: true
+        preview_url:
+            type: string
+        video:
+            type: boolean
+        storyboard:
+            type: boolean
+        tags:
+            type: string
+        track_id:
+            type: integer
+            nullable: true
+        beatmap_snapshots:
+            type: array
+            items:
+                type: object
+                additionalProperties: true

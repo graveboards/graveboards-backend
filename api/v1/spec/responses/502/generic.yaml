@@ -1,0 +1,6 @@
+BadGateway:
+    description: Upstream service unavailable
+    content:
+        application/problem+json:
+            schema:
+                $ref: "../../schemas/problem.yaml#Problem"

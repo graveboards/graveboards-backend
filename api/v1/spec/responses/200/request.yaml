@@ -63,3 +63,10 @@ RequestTaskResult:
         application/json:
             schema:
                 $ref: "../../schemas/request.yaml#/RequestTask"
+
+RequestCheckResult:
+    description: Pre-submission beatmapset preview and queue eligibility results
+    content:
+        application/json:
+            schema:
+                $ref: "../../schemas/request.yaml#/RequestCheckResponse"

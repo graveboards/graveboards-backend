@@ -79,6 +79,9 @@
 /beatmapsets/{beatmapset_id}/audio/status:
     $ref: "./beatmapsets.yaml#/BeatmapsetById-AudioStatus"
 
+/beatmapsets/{beatmapset_id}/preview:
+    $ref: "./beatmapsets.yaml#/BeatmapsetById-Preview"
+
 /beatmapsets/listings:
     $ref: "./beatmapsets.yaml#/BeatmapsetListings"
 
@@ -111,6 +114,9 @@
 # Requests
 /requests:
     $ref: "./requests.yaml#/Requests"
+
+/requests/check:
+    $ref: "./requests.yaml#/RequestCheck"
 
 /requests/{request_id}:
     $ref: "./requests.yaml#/RequestById"

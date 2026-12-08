@@ -163,3 +163,27 @@ RequestTaskById:
                 $ref: "../responses/401/generic.yaml#/Unauthorized"
             404:
                 $ref: "../responses/404/generic.yaml#/NotFound"
+
+RequestCheck:
+    post:
+        summary: Runs a read-only pre-submission eligibility check for a beatmapset across queues
+        tags:
+            - Requests
+        security:
+            - BearerAuth: []
+            - ApiKeyAuth: []
+        requestBody:
+            $ref: "../request_bodies/request.yaml#/RequestCheck"
+        responses:
+            200:
+                $ref: "../responses/200/request.yaml#/RequestCheckResult"
+            400:
+                $ref: "../responses/400/generic.yaml#/BadRequest"
+            401:
+                $ref: "../responses/401/generic.yaml#/Unauthorized"
+            404:
+                $ref: "../responses/404/generic.yaml#/NotFound"
+            429:
+                $ref: "../responses/429/generic.yaml#/TooManyRequests"
+            502:
+                $ref: "../responses/502/generic.yaml#/BadGateway"

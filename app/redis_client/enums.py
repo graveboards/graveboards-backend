@@ -27,6 +27,8 @@ class Namespace(StrEnum):
     QUEUE_REQUEST_HANDLER_TASK = "queue_request_handler_task"
     CACHED_BEATMAP = "cached_beatmap"
     CACHED_BEATMAPSET = "cached_beatmapset"
+    BEATMAPSET_PREVIEW_NOT_FOUND = "beatmapset_preview_not_found"
+    BEATMAPSET_PREVIEW_RATE_LIMIT = "beatmapset_preview_rate_limit"
     QUEUE_RULE_RATE_LIMIT = "queue_rule_rate_limit"
     QUEUE_RULE_COOLDOWN = "queue_rule_cooldown"
     RATE_LIMIT_LAST_CALL = "rate_limit_last_call"

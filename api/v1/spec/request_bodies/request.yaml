@@ -13,3 +13,11 @@ RequestPatch:
         application/json:
             schema:
                 $ref: "../schemas/request.yaml#/RequestPatch"
+
+RequestCheck:
+    description: A JSON payload specifying the beatmapset and target queues to check before submitting
+    required: true
+    content:
+        application/json:
+            schema:
+                $ref: "../schemas/request.yaml#/RequestCheck"

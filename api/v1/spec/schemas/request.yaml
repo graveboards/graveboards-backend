@@ -96,3 +96,84 @@ RequestTask:
         hashed_id:
             type: integer
             format: int64
+
+RequestCheck:
+    description: Payload for a read-only pre-submission eligibility check
+    type: object
+    additionalProperties: false
+    properties:
+        beatmapset_id:
+            type: integer
+            minimum: 1
+        queue_ids:
+            type: array
+            minItems: 0
+            maxItems: 3
+            items:
+                type: integer
+                minimum: 1
+    required:
+        - beatmapset_id
+        - queue_ids
+
+RequestCheckRuleResult:
+    title: RequestCheckRuleResult
+    type: object
+    required:
+        - rule_id
+        - type
+        - status
+    properties:
+        rule_id:
+            type: integer
+        type:
+            type: string
+        status:
+            type: string
+            enum:
+                - pass
+                - fail
+                - deferred
+        message:
+            type: string
+            nullable: true
+
+RequestCheckQueueResult:
+    title: RequestCheckQueueResult
+    type: object
+    required:
+        - queue_id
+        - eligible
+        - rules
+    properties:
+        queue_id:
+            type: integer
+        eligible:
+            type: boolean
+        reason:
+            type: string
+            nullable: true
+        rules:
+            type: array
+            items:
+                $ref: "#/RequestCheckRuleResult"
+
+RequestCheckResponse:
+    title: RequestCheckResponse
+    type: object
+    required:
+        - beatmapset
+        - beatmapset_eligible
+        - queues
+    properties:
+        beatmapset:
+            $ref: "./beatmapset.yaml#/BeatmapsetPreview"
+        beatmapset_eligible:
+            type: boolean
+        beatmapset_reason:
+            type: string
+            nullable: true
+        queues:
+            type: array
+            items:
+                $ref: "#/RequestCheckQueueResult"
