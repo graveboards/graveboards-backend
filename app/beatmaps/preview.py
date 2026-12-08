@@ -20,6 +20,7 @@ from app.redis_client import (
     BEATMAPSET_PREVIEW_RATE_LIMIT_MAX,
     BEATMAPSET_PREVIEW_RATE_LIMIT_WINDOW,
     Namespace,
+    enforce_window,
 )
 from app.redis_client.models import Beatmapset as CachedBeatmapset
 
@@ -42,15 +43,14 @@ def _has_osu_oauth_credentials() -> bool:
 
 
 async def _enforce_preview_rate_limit(rc: RedisClient, caller_user_id: int) -> None:
-    key = Namespace.BEATMAPSET_PREVIEW_RATE_LIMIT.hash_name(caller_user_id)
-    count = await rc.incr(key)
-    if count == 1:
-        await rc.expire(key, BEATMAPSET_PREVIEW_RATE_LIMIT_WINDOW)
-
-    if count > BEATMAPSET_PREVIEW_RATE_LIMIT_MAX:
-        raise TooManyRequests(
-            detail="Too many beatmapset lookups. Please wait a moment and try again.",
-        )
+    await enforce_window(
+        rc,
+        namespace=Namespace.BEATMAPSET_PREVIEW_RATE_LIMIT.value,
+        identity=str(caller_user_id),
+        max_requests=BEATMAPSET_PREVIEW_RATE_LIMIT_MAX,
+        window=BEATMAPSET_PREVIEW_RATE_LIMIT_WINDOW,
+        endpoint="beatmapset_preview",
+    )
 
 
 async def _fallback_from_db_snapshot(

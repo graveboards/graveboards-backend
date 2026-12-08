@@ -13,6 +13,12 @@ from app.beatmaps.preview import (
     serialize_beatmapset_preview,
 )
 from app.database.rules.engine.preflight import check_request_eligibility
+from app.redis_client import (
+    REQUEST_CHECK_RATE_LIMIT_MAX,
+    REQUEST_CHECK_RATE_LIMIT_WINDOW,
+    Namespace,
+    enforce_window,
+)
 from app.security import with_authenticated_user_id
 
 if TYPE_CHECKING:
@@ -35,6 +41,15 @@ async def post(
 
     rc: RedisClient = request.state.rc
     db: PostgresqlDB = request.state.db
+
+    await enforce_window(
+        rc,
+        namespace=Namespace.REQUEST_CHECK_RATE_LIMIT.value,
+        identity=str(_caller_user_id),
+        max_requests=REQUEST_CHECK_RATE_LIMIT_MAX,
+        window=REQUEST_CHECK_RATE_LIMIT_WINDOW,
+        endpoint="request_check",
+    )
 
     beatmapset_id = int(body["beatmapset_id"])
     queue_ids = [int(qid) for qid in body["queue_ids"]]

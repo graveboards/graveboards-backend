@@ -38,5 +38,6 @@ def mock_redis_client(*, lock_ctx: Any = None) -> AsyncMock:
     rc.hset = AsyncMock(return_value=None)
     rc.expire = AsyncMock(return_value=None)
     rc.incr = AsyncMock(return_value=1)
+    rc.eval = AsyncMock(return_value=(1, 60))
     rc.lock_ctx = MagicMock(return_value=lock_ctx or MockLockCtx())
     return rc

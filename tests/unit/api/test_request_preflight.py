@@ -112,7 +112,6 @@ class TestEphemeralBeatmapsetPreview:
         rc = mock_redis_client()
         rc.exists = AsyncMock(return_value=0)
         rc.hgetall = AsyncMock(return_value={})
-        rc.incr = AsyncMock(return_value=1)
         db = AsyncMock()
         db.get = AsyncMock(return_value=None)
         osu_data = _sample_osu_beatmapset()
@@ -144,14 +143,14 @@ class TestEphemeralBeatmapsetPreview:
             result = await fetch_ephemeral_beatmapset(11111, rc, caller_user_id=42)
 
         assert result["id"] == 11111
-        rc.incr.assert_not_awaited()
+        rc.eval.assert_not_awaited()
         osu_cls.assert_not_called()
 
     async def test_rate_limit_blocks_excess_uncached_lookups(self) -> None:
         rc = mock_redis_client()
         rc.exists = AsyncMock(return_value=0)
         rc.hgetall = AsyncMock(return_value={})
-        rc.incr = AsyncMock(return_value=BEATMAPSET_PREVIEW_RATE_LIMIT_MAX + 1)
+        rc.eval = AsyncMock(return_value=(BEATMAPSET_PREVIEW_RATE_LIMIT_MAX + 1, 30))
 
         with pytest.raises(TooManyRequests):
             await fetch_ephemeral_beatmapset(11111, rc, caller_user_id=42)
@@ -328,7 +327,7 @@ class TestRequestPreflightCheck:
         assert q["eligible"] is True
         statuses = {item["rule_id"]: item["status"] for item in q["rules"]}
         assert statuses == {10: "pass", 11: "pass", 12: "pass", 13: "deferred"}
-        rc.incr.assert_not_awaited()
+        rc.eval.assert_not_awaited()
         rc.set.assert_not_awaited()
 
     async def test_hides_private_rule_details_when_blacklisted(self) -> None:
