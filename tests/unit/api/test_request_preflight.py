@@ -11,13 +11,12 @@ import pytest
 from authlib.integrations.base_client.errors import OAuthError
 
 from app.beatmaps.preview import (
-    OsuPreviewUnavailableError,
     fetch_ephemeral_beatmapset,
     serialize_beatmapset_preview,
 )
 from app.database.models import Queue, QueueRule, Request
 from app.database.rules.engine.preflight import check_request_eligibility
-from app.exceptions import NotFound, RateLimitExceededError, TooManyRequests
+from app.exceptions import BadGateway, NotFound, RateLimitExceededError, TooManyRequests
 from app.redis_client import BEATMAPSET_PREVIEW_RATE_LIMIT_MAX
 from app.redis_client.models import Beatmapset as CachedBeatmapset
 from tests._helpers.data import full_beatmapset_dict
@@ -177,7 +176,7 @@ class TestEphemeralBeatmapsetPreview:
 
         rc.set.assert_awaited_once()
 
-    async def test_oauth_timeout_raises_unavailable(self) -> None:
+    async def test_oauth_timeout_raises_bad_gateway(self) -> None:
         rc = mock_redis_client()
         rc.exists = AsyncMock(return_value=0)
         rc.hgetall = AsyncMock(return_value={})
@@ -185,7 +184,7 @@ class TestEphemeralBeatmapsetPreview:
 
         with (
             patch("app.beatmaps.preview.OsuAPIClient", return_value=_make_osu_client_cm(get_bs)),
-            pytest.raises(OsuPreviewUnavailableError),
+            pytest.raises(BadGateway),
         ):
             await fetch_ephemeral_beatmapset(11111, rc, caller_user_id=42)
 
@@ -201,7 +200,7 @@ class TestEphemeralBeatmapsetPreview:
         ):
             await fetch_ephemeral_beatmapset(11111, rc, caller_user_id=42)
 
-    async def test_oauth_error_raises_unavailable(self) -> None:
+    async def test_oauth_error_raises_bad_gateway(self) -> None:
         rc = mock_redis_client()
         rc.exists = AsyncMock(return_value=0)
         rc.hgetall = AsyncMock(return_value={})
@@ -211,7 +210,7 @@ class TestEphemeralBeatmapsetPreview:
 
         with (
             patch("app.beatmaps.preview.OsuAPIClient", return_value=_make_osu_client_cm(get_bs)),
-            pytest.raises(OsuPreviewUnavailableError),
+            pytest.raises(BadGateway),
         ):
             await fetch_ephemeral_beatmapset(11111, rc, caller_user_id=42)
 
@@ -227,7 +226,7 @@ class TestEphemeralBeatmapsetPreview:
 
         osu_cls.assert_not_called()
 
-    async def test_osu_500_raises_unavailable_and_route_returns_502(self) -> None:
+    async def test_osu_500_propagates_bad_gateway(self) -> None:
         from api.v1.beatmapsets.preview import search as preview_search
 
         rc = mock_redis_client()
@@ -240,13 +239,11 @@ class TestEphemeralBeatmapsetPreview:
             patch("api.v1.beatmapsets.preview.request", mock_req),
             patch(
                 "api.v1.beatmapsets.preview.fetch_ephemeral_beatmapset",
-                AsyncMock(side_effect=OsuPreviewUnavailableError("osu down")),
+                AsyncMock(side_effect=BadGateway("osu down")),
             ),
+            pytest.raises(BadGateway),
         ):
-            body, status, _headers = await preview_search.__wrapped__(11111, _caller_user_id=42)  # type: ignore[attr-defined]
-
-        assert status == 502
-        assert body.status_code == 502
+            await preview_search.__wrapped__(11111, _caller_user_id=42)  # type: ignore[attr-defined]
 
 
 class TestRequestPreflightCheck:

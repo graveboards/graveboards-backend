@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from authlib.integrations.base_client.errors import OAuthError
-from connexion.exceptions import BadRequestProblem, ClientProblem
+from connexion.exceptions import BadRequestProblem, ClientProblem, ProblemException
 
 from app.utils import aware_utcnow
 
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 __all__ = [
     "AllValuesNullError",
     "ArrayValidationError",
+    "BadGateway",
     "BadRequest",
     "Conflict",
     "DeepObjectValidationError",
@@ -381,8 +382,16 @@ class OsuOAuthError(BadRequest):
 class TooManyRequests(ClientProblem):
     """Custom 429 Too Many Requests exception."""
 
-    def __init__(self, detail: str):
+    def __init__(self, detail: str, headers: dict[str, str] | None = None):
         super().__init__(status=429, title="Too Many Requests", detail=detail)
+        self.headers = headers
+
+
+class BadGateway(ProblemException):
+    """Custom 502 Bad Gateway exception for an unreachable upstream."""
+
+    def __init__(self, detail: str):
+        super().__init__(status=502, title="Bad Gateway", detail=detail)
 
 
 def bad_request_factory(e: Exception) -> BadRequest:

@@ -12,7 +12,7 @@ from app.config import CONFIG, Env
 from app.database.models import Beatmapset, BeatmapsetSnapshot
 from app.database.rules.context import parse_osu_beatmapset
 from app.database.schemas import BeatmapsetSnapshotSchema
-from app.exceptions import NotFound, RateLimitExceededError, TooManyRequests
+from app.exceptions import BadGateway, NotFound, RateLimitExceededError, TooManyRequests
 from app.observability.logging import get_logger
 from app.osu_api import OsuAPIClient
 from app.redis_client import (
@@ -30,15 +30,10 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 __all__ = [
-    "OsuPreviewUnavailableError",
     "fetch_ephemeral_beatmapset",
     "is_beatmapset_archived",
     "serialize_beatmapset_preview",
 ]
-
-
-class OsuPreviewUnavailableError(Exception):
-    """Raised when osu! API cannot be reached to preview a beatmapset."""
 
 
 def _has_osu_oauth_credentials() -> bool:
@@ -124,7 +119,7 @@ async def fetch_ephemeral_beatmapset(
     Raises:
         NotFound: Beatmapset does not exist on osu!.
         TooManyRequests: Caller or osu! rate limit exceeded.
-        OsuPreviewUnavailableError: osu! API could not be reached or returned an error.
+        BadGateway: osu! API could not be reached or returned an error.
     """
     not_found_key = Namespace.BEATMAPSET_PREVIEW_NOT_FOUND.hash_name(beatmapset_id)
     if await rc.exists(not_found_key):
@@ -164,12 +159,10 @@ async def fetch_ephemeral_beatmapset(
             status_code,
             beatmapset_id,
         )
-        raise OsuPreviewUnavailableError(
-            "Could not fetch beatmapset from osu! right now."
-        ) from None
+        raise BadGateway("Could not fetch beatmapset from osu! right now.") from None
     except httpx.HTTPError, OAuthError, TimeoutError:
         logger.warning("Upstream error while previewing beatmapset %s from osu!", beatmapset_id)
-        raise OsuPreviewUnavailableError("Could not reach osu! right now.") from None
+        raise BadGateway("Could not reach osu! right now.") from None
 
 
 def serialize_beatmapset_preview(

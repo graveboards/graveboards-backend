@@ -6,10 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 from connexion import request
 from connexion.exceptions import Forbidden
-from connexion.problem import problem
 
 from app.beatmaps.preview import (
-    OsuPreviewUnavailableError,
     fetch_ephemeral_beatmapset,
     is_beatmapset_archived,
     serialize_beatmapset_preview,
@@ -41,24 +39,12 @@ async def post(
     beatmapset_id = int(body["beatmapset_id"])
     queue_ids = [int(qid) for qid in body["queue_ids"]]
 
-    try:
-        beatmapset_dict = await fetch_ephemeral_beatmapset(
-            beatmapset_id,
-            rc,
-            caller_user_id=_caller_user_id,
-            db=db,
-        )
-    except OsuPreviewUnavailableError as exc:
-        return (
-            problem(
-                status=502,
-                title="Bad Gateway",
-                detail=str(exc),
-                type="about:blank",
-            ),
-            502,
-            {"Content-Type": "application/problem+json"},
-        )
+    beatmapset_dict = await fetch_ephemeral_beatmapset(
+        beatmapset_id,
+        rc,
+        caller_user_id=_caller_user_id,
+        db=db,
+    )
 
     archived = await is_beatmapset_archived(db, beatmapset_id)
     preview_payload = serialize_beatmapset_preview(beatmapset_dict, is_archived=archived)
