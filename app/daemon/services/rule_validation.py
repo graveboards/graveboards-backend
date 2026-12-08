@@ -15,7 +15,7 @@ from app.database.request_status import transition_requests
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
 from app.database.rules.engine.phase2_runner import Phase2Runner
 from app.database.rules.exceptions import RetryableValidationError
-from app.database.rules.registry import get_validator_tier
+from app.database.rules.registry import effective_rule_tier
 from app.database.rules.validators.metadata import (
     BeatmapStatsProvider,
     CreatorIdentityProvider,
@@ -155,7 +155,7 @@ class RuleValidationService(ChannelScheduledService):
                 rules = await self._get_active_rules(queue_id, session)
             user_id = request.user_id
 
-        phase2_rules = [r for r in rules if get_validator_tier(r.type) == 3]
+        phase2_rules = [r for r in rules if effective_rule_tier(r.type, r.config or {}) == 3]
 
         if not phase2_rules:
             return
