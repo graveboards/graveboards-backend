@@ -5,16 +5,13 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from connexion.exceptions import Forbidden
-
 from app.database.crud.rules import RuleCRUD
 from app.database.models import Queue, Request
 from app.database.queue_access import can_read_queue
 from app.database.request_status import RANKED_BEATMAPSET_STATUSES
 from app.database.rules.context import ExecutionContext, parse_osu_beatmapset
-from app.database.rules.engine.evaluator import build_rule_node
-from app.database.rules.exceptions import RuleViolationError
-from app.database.rules.registry import get_validator
+from app.database.rules.engine.outcome import RuleOutcome, evaluate_rule
+from app.database.rules.registry import effective_rule_tier, get_validator
 from app.database.rules.validators.metadata import (
     BeatmapStatsProvider,
     CreatorIdentityProvider,
@@ -40,29 +37,25 @@ _METADATA_PROVIDERS = {
     "duration": DurationProvider,
 }
 
-_DEFERRED_RULE_TYPES = frozenset({"never_ranked"})
 _HIDDEN_RULE_REASON = "You are not eligible to submit to this queue."
-
-
-def _contains_rule_type(rule_type: str, config: dict[str, Any], targets: frozenset[str]) -> bool:
-    if rule_type in targets:
-        return True
-    if rule_type == "composite":
-        for child in config.get("rules") or ():
-            if isinstance(child, dict) and _contains_rule_type(
-                str(child.get("type", "")),
-                child.get("config") or {},
-                targets,
-            ):
-                return True
-    return False
+_DEFERRED_RULE_MESSAGE = "Checked after you submit"
+_DEFERRED_ERROR_MESSAGE = "Checked when you submit"
 
 
 def _is_version_supported(rule: QueueRule) -> bool:
     validator_cls = get_validator(rule.type)
     if validator_cls is None:
         return True
-    return rule.version in validator_cls.supported_versions
+    supported = rule.version in validator_cls.supported_versions
+    if not supported:
+        logger.error(
+            "Skipping active rule id=%s type=%s: unsupported version '%s' (supported: %s)",
+            getattr(rule, "id", "?"),
+            rule.type,
+            rule.version,
+            sorted(validator_cls.supported_versions),
+        )
+    return supported
 
 
 async def _has_pending_task(rc: RedisClient, queue_id: int, beatmapset_id: int) -> bool:
@@ -85,27 +78,19 @@ async def _evaluate_single_rule(
     context: ExecutionContext,
 ) -> tuple[str, str | None]:
     """Return ``(status, message)`` where status is ``pass``, ``fail``, or ``deferred``."""
-    config = rule.config or {}
+    if effective_rule_tier(rule.type, rule.config or {}) == 3:
+        return "deferred", _DEFERRED_RULE_MESSAGE
 
-    if _contains_rule_type(rule.type, config, _DEFERRED_RULE_TYPES):
-        return "deferred", "Checked after you submit"
-
-    rule_node = build_rule_node({"type": rule.type, "config": config})
-    context.last_violation = None
-    try:
-        passed = await rule_node.evaluate(context)
-        if passed:
-            return "pass", None
-        if isinstance(context.last_violation, RuleViolationError):
-            return "fail", context.last_violation.detail
-        return "fail", f"Rule '{rule.type}' did not pass"
-    except RuleViolationError as exc:
-        return "fail", exc.detail
-    except Forbidden as exc:
-        return "fail", str(exc.detail) if exc.detail else _HIDDEN_RULE_REASON
-    except Exception:
-        logger.warning("Preflight evaluation failed for rule '%s' (id=%s)", rule.type, rule.id)
-        return "deferred", "Checked when you submit"
+    evaluation = await evaluate_rule(
+        rule,
+        context,
+        build_error_outcome=RuleOutcome.RETRYABLE,
+    )
+    if evaluation.outcome is RuleOutcome.PASS:
+        return "pass", None
+    if evaluation.outcome is RuleOutcome.VIOLATION:
+        return "fail", evaluation.detail or f"Rule '{rule.type}' did not pass"
+    return "deferred", _DEFERRED_ERROR_MESSAGE
 
 
 async def check_request_eligibility(
@@ -162,6 +147,17 @@ async def check_request_eligibility(
                 f"A request for this beatmapset in '{queue.name}' is already being processed."
             )
 
+        if reason := beatmapset_reason or duplicate_reason:
+            queue_results.append(
+                {
+                    "queue_id": queue_id,
+                    "eligible": False,
+                    "reason": reason,
+                    "rules": [],
+                }
+            )
+            continue
+
         public_rules: list[dict[str, Any]] = []
         first_public_failure: str | None = None
         hidden_blocked = False
@@ -175,7 +171,6 @@ async def check_request_eligibility(
                 beatmaps=beatmaps,
                 db=db,
                 redis=rc,
-                osu_client=None,
                 session=session,
                 metadata_providers=_METADATA_PROVIDERS,
             )
@@ -200,18 +195,11 @@ async def check_request_eligibility(
                 elif status == "fail":
                     hidden_blocked = True
 
-        reason = (
-            beatmapset_reason
-            or duplicate_reason
-            or first_public_failure
-            or (_HIDDEN_RULE_REASON if hidden_blocked else None)
-        )
-        eligible = reason is None
-
+        reason = first_public_failure or (_HIDDEN_RULE_REASON if hidden_blocked else None)
         queue_results.append(
             {
                 "queue_id": queue_id,
-                "eligible": eligible,
+                "eligible": reason is None,
                 "reason": reason,
                 "rules": public_rules,
             }

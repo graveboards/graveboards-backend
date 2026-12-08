@@ -235,7 +235,6 @@ class Config:
         self.OSU_API_MIN_INTERVAL_SECONDS = _parse_float_env(
             "OSU_API_MIN_INTERVAL_SECONDS", self.OSU_API_MIN_INTERVAL_SECONDS
         )
-
         self.SERVICES = {
             "profile_fetcher": ServiceSettings(
                 enabled=_parse_bool_env("SERVICES_PROFILE_FETCHER_ENABLED", True),
