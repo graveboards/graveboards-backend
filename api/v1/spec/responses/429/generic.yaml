@@ -1,6 +1,17 @@
 TooManyRequests:
     description: Too many requests
+    headers:
+        Retry-After:
+            description: Seconds to wait before retrying
+            schema:
+                type: integer
+            example: 42
     content:
         application/problem+json:
             schema:
                 $ref: "../../schemas/problem.yaml#Problem"
+            example:
+                type: about:blank
+                title: Too Many Requests
+                status: 429
+                detail: Too many requests. Please wait a moment and try again.

@@ -1,9 +1,9 @@
 Language:
     type: object
     properties:
-        language_id:
+        id:
             $ref: "#/LanguageId"
-        language_name:
+        name:
             $ref: "#/LanguageName"
 
 LanguageId:

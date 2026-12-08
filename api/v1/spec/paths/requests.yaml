@@ -167,6 +167,17 @@ RequestTaskById:
 RequestCheck:
     post:
         summary: Runs a read-only pre-submission eligibility check for a beatmapset across queues
+        description: >
+            Runs the synchronous part of the submission rules against up to three
+            queues without writing a request or consuming rate-limit or cooldown
+            state. Each queue reports `eligible` plus the public rules that ran.
+            Tier-3 rules (osu! API or database-backed checks such as `never_ranked`
+            and `unique_artist_title`) are reported as `deferred` because they run
+            after submission. Ranked beatmapsets, closed queues, unreadable queues,
+            and duplicate requests short-circuit to `eligible: false` with no rule
+            results. The check runs as the authenticated caller; admin on-behalf
+            submissions are re-evaluated at submit time. Checks are limited per
+            user, and a `429` carries `Retry-After`.
         tags:
             - Requests
         security:

@@ -33,7 +33,10 @@ BeatmapsetShallow:
 
 BeatmapsetPreview:
     title: BeatmapsetPreview
-    description: Ephemeral osu! beatmapset preview not persisted to the database
+    description: >
+        Ephemeral osu! beatmapset metadata. It is not persisted to the database,
+        so `snapshot_number` is always `0` and `beatmap_snapshots` is a display
+        subset rather than a stored snapshot.
     type: object
     required:
         - beatmapset_id
@@ -49,10 +52,13 @@ BeatmapsetPreview:
     properties:
         beatmapset_id:
             type: integer
+            description: osu! beatmapset ID.
         snapshot_number:
             type: integer
+            description: Always `0`; the preview is not a database snapshot.
         is_archived:
             type: boolean
+            description: Whether Graveboards already holds an archived record for this beatmapset.
         artist:
             type: string
         artist_unicode:
@@ -65,8 +71,10 @@ BeatmapsetPreview:
             type: string
         user_id:
             type: integer
+            description: osu! user ID of the mapper.
         user_profile:
             type: object
+            description: Mapper identity resolved from osu!.
             properties:
                 user_id:
                     type: integer
@@ -74,24 +82,27 @@ BeatmapsetPreview:
                     type: string
                 avatar_url:
                     type: string
+                    description: Falls back to `https://a.ppy.sh/{user_id}` when osu! omits it.
         covers:
-            type: object
-            additionalProperties:
-                type: string
+            $ref: "./sub_schemas/covers.yaml#/Covers"
         status:
             type: string
+            description: osu! ranked status.
+            enum: [graveyard, wip, pending, ranked, approved, qualified, loved]
         ranked:
             type: integer
+            description: osu! ranked flag.
         bpm:
             type: number
+            format: float
         genre:
-            type: object
-            nullable: true
-            additionalProperties: true
+            allOf:
+                - $ref: "./sub_schemas/genre.yaml#/Genre"
+                - nullable: true
         language:
-            type: object
-            nullable: true
-            additionalProperties: true
+            allOf:
+                - $ref: "./sub_schemas/language.yaml#/Language"
+                - nullable: true
         play_count:
             type: integer
         favourite_count:
@@ -110,6 +121,7 @@ BeatmapsetPreview:
             nullable: true
         preview_url:
             type: string
+            description: Short preview clip URL. The full song is served by the audio endpoints.
         video:
             type: boolean
         storyboard:
@@ -121,6 +133,102 @@ BeatmapsetPreview:
             nullable: true
         beatmap_snapshots:
             type: array
+            description: Difficulty metadata for display. Full snapshots come from the snapshot endpoints.
             items:
                 type: object
-                additionalProperties: true
+                required:
+                    - beatmap_id
+                    - beatmapset_id
+                    - snapshot_number
+                    - mode
+                    - version
+                    - difficulty_rating
+                    - total_length
+                properties:
+                    beatmap_id:
+                        type: integer
+                    beatmapset_id:
+                        type: integer
+                    snapshot_number:
+                        type: integer
+                        description: Always `0`; these are not stored snapshots.
+                    mode:
+                        type: string
+                    version:
+                        type: string
+                    difficulty_rating:
+                        type: number
+                    total_length:
+                        type: integer
+                    hit_length:
+                        type: integer
+                    bpm:
+                        type: number
+                    ar:
+                        type: number
+                    cs:
+                        type: number
+                    accuracy:
+                        type: number
+                    drain:
+                        type: number
+                    url:
+                        type: string
+    example:
+        beatmapset_id: 39804
+        snapshot_number: 0
+        is_archived: true
+        artist: xi
+        artist_unicode: xi
+        title: FREEDOM DiVE
+        title_unicode: FREEDOM DiVE
+        creator: Nakagawa-Kanon
+        user_id: 2166508
+        user_profile:
+            user_id: 2166508
+            username: Nakagawa-Kanon
+            avatar_url: https://a.ppy.sh/2166508
+        covers:
+            cover: https://assets.ppy.sh/beatmaps/39804/covers/cover.jpg
+            cover@2x: https://assets.ppy.sh/beatmaps/39804/covers/cover@2x.jpg
+            card: https://assets.ppy.sh/beatmaps/39804/covers/card.jpg
+            card@2x: https://assets.ppy.sh/beatmaps/39804/covers/card@2x.jpg
+            list: https://assets.ppy.sh/beatmaps/39804/covers/list.jpg
+            list@2x: https://assets.ppy.sh/beatmaps/39804/covers/list@2x.jpg
+            slimcover: https://assets.ppy.sh/beatmaps/39804/covers/slimcover.jpg
+            slimcover@2x: https://assets.ppy.sh/beatmaps/39804/covers/slimcover@2x.jpg
+        status: ranked
+        ranked: 1
+        bpm: 222.22
+        genre:
+            id: 3
+            name: Video Game
+        language:
+            id: 5
+            name: Instrumental
+        play_count: 1000000
+        favourite_count: 10000
+        source: ""
+        submitted_date: "2015-01-01T00:00:00+00:00"
+        last_updated: "2015-01-01T00:00:00+00:00"
+        ranked_date: "2015-01-01T00:00:00+00:00"
+        preview_url: https://b.ppy.sh/preview/39804.mp3
+        video: false
+        storyboard: false
+        tags: ""
+        track_id: null
+        beatmap_snapshots:
+            - beatmap_id: 129891
+              beatmapset_id: 39804
+              snapshot_number: 0
+              mode: osu
+              version: FOUR DIMENSIONS
+              difficulty_rating: 7.0
+              total_length: 222
+              hit_length: 210
+              bpm: 222.22
+              ar: 9.7
+              cs: 4.0
+              accuracy: 9.0
+              drain: 6.0
+              url: https://osu.ppy.sh/beatmaps/129891

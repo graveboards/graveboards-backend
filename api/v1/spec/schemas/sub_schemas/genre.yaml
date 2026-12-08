@@ -1,9 +1,9 @@
 Genre:
     type: object
     properties:
-        genre_id:
+        id:
             $ref: "#/GenreId"
-        genre_name:
+        name:
             $ref: "#/GenreName"
 
 GenreId:

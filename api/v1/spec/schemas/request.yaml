@@ -105,9 +105,13 @@ RequestCheck:
         beatmapset_id:
             type: integer
             minimum: 1
+            description: osu! beatmapset ID to preview and check.
         queue_ids:
             type: array
-            minItems: 0
+            description: >
+                Queues to check, in order. Duplicate IDs are collapsed. At most
+                three queues may be checked at once; at least one is required.
+            minItems: 1
             maxItems: 3
             items:
                 type: integer
@@ -115,9 +119,13 @@ RequestCheck:
     required:
         - beatmapset_id
         - queue_ids
+    example:
+        beatmapset_id: 39804
+        queue_ids: [1, 2]
 
 RequestCheckRuleResult:
     title: RequestCheckRuleResult
+    description: Verdict for one public queue rule.
     type: object
     required:
         - rule_id
@@ -126,10 +134,16 @@ RequestCheckRuleResult:
     properties:
         rule_id:
             type: integer
+            description: Queue rule ID.
         type:
             type: string
+            description: Rule type, for example `rate_limit` or `beatmap_star_rating`.
         status:
             type: string
+            description: >
+                `pass` means the rule passed. `fail` means it rejected the request.
+                `deferred` means the rule runs after submission (tier 3) or could
+                not be evaluated right now.
             enum:
                 - pass
                 - fail
@@ -137,9 +151,16 @@ RequestCheckRuleResult:
         message:
             type: string
             nullable: true
+            description: Human-readable detail; null for a pass.
+    example:
+        rule_id: 10
+        type: beatmap_star_rating
+        status: pass
+        message: null
 
 RequestCheckQueueResult:
     title: RequestCheckQueueResult
+    description: Eligibility result for one queue.
     type: object
     required:
         - queue_id
@@ -150,16 +171,30 @@ RequestCheckQueueResult:
             type: integer
         eligible:
             type: boolean
+            description: Whether submission to this queue would pass the synchronous checks.
         reason:
             type: string
             nullable: true
+            description: Why the queue is ineligible; null when eligible.
         rules:
             type: array
+            description: >
+                Public rule verdicts. Private rules are evaluated but not returned.
             items:
                 $ref: "#/RequestCheckRuleResult"
+    example:
+        queue_id: 1
+        eligible: false
+        reason: A queue rule did not pass.
+        rules:
+            - rule_id: 10
+              type: beatmap_star_rating
+              status: fail
+              message: Star rating 7.0 is above the maximum 6.8.
 
 RequestCheckResponse:
     title: RequestCheckResponse
+    description: Ephemeral beatmapset preview and per-queue eligibility results.
     type: object
     required:
         - beatmapset
@@ -170,10 +205,37 @@ RequestCheckResponse:
             $ref: "./beatmapset.yaml#/BeatmapsetPreview"
         beatmapset_eligible:
             type: boolean
+            description: Whether the beatmapset itself may be requested.
         beatmapset_reason:
             type: string
             nullable: true
+            description: Why the beatmapset is ineligible; null when eligible.
         queues:
             type: array
             items:
                 $ref: "#/RequestCheckQueueResult"
+    example:
+        beatmapset:
+            beatmapset_id: 39804
+            snapshot_number: 0
+            is_archived: true
+            artist: xi
+            title: FREEDOM DiVE
+            creator: Nakagawa-Kanon
+            user_id: 2166508
+            covers:
+                cover: https://assets.ppy.sh/beatmaps/39804/covers/cover.jpg
+            status: ranked
+            ranked: 1
+            beatmap_snapshots: []
+        beatmapset_eligible: true
+        beatmapset_reason: null
+        queues:
+            - queue_id: 1
+              eligible: false
+              reason: A queue rule did not pass.
+              rules:
+                  - rule_id: 10
+                    type: beatmap_star_rating
+                    status: fail
+                    message: Star rating 7.0 is above the maximum 6.8.

@@ -4,3 +4,8 @@ BadGateway:
         application/problem+json:
             schema:
                 $ref: "../../schemas/problem.yaml#Problem"
+            example:
+                type: about:blank
+                title: Bad Gateway
+                status: 502
+                detail: Could not reach osu! right now.

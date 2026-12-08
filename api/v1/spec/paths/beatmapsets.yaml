@@ -230,6 +230,14 @@ BeatmapsetById-AudioStatus:
 BeatmapsetById-Preview:
     get:
         summary: Returns an ephemeral osu! beatmapset preview without writing to the database
+        description: >
+            Returns osu! beatmapset metadata without archiving it. The response is
+            served from the shared osu! cache when possible, otherwise fetched from
+            the osu! API. `is_archived` reports whether Graveboards already holds the
+            beatmapset; `snapshot_number` is always `0` because this is not a database
+            snapshot. Unknown beatmapsets are negative-cached for 60 seconds.
+            Uncached lookups are limited per user; cache hits are free. A `502`
+            means osu! could not be reached.
         tags:
             - Beatmapsets
         security:
