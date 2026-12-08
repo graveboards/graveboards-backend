@@ -15,6 +15,7 @@ from app.beatmaps.preview import (
     serialize_beatmapset_preview,
 )
 from app.database.models import Queue, QueueRule, Request
+from app.database.rules.engine.outcome import RuleEvaluation, RuleOutcome
 from app.database.rules.engine.preflight import check_request_eligibility
 from app.exceptions import BadGateway, NotFound, RateLimitExceededError, TooManyRequests
 from app.redis_client import BEATMAPSET_PREVIEW_RATE_LIMIT_MAX
@@ -433,6 +434,216 @@ class TestRequestPreflightCheck:
 
         assert closed_result["queues"][0]["eligible"] is False
         assert "closed" in (closed_result["queues"][0]["reason"] or "")
+
+    async def test_defers_unique_artist_title(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        db = self._mock_db(queue=_make_queue())
+        rules = [_make_rule(20, "unique_artist_title", {"normalize_versions": True})]
+
+        with (
+            patch(
+                "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=True)
+            ),
+            patch(
+                "app.database.rules.engine.preflight.RuleCRUD.get_rules",
+                AsyncMock(return_value=rules),
+            ),
+        ):
+            result = await check_request_eligibility(
+                _sample_osu_beatmapset(),
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        q = result["queues"][0]
+        assert q["eligible"] is True
+        assert q["rules"] == [
+            {
+                "rule_id": 20,
+                "type": "unique_artist_title",
+                "status": "deferred",
+                "message": "Checked after you submit",
+            }
+        ]
+
+    async def test_defers_tier3_composite(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        db = self._mock_db(queue=_make_queue())
+        rules = [
+            _make_rule(
+                21,
+                "composite",
+                {
+                    "operator": "and",
+                    "rules": [{"type": "never_ranked", "config": {"ruleset": "osu"}}],
+                },
+            )
+        ]
+
+        with (
+            patch(
+                "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=True)
+            ),
+            patch(
+                "app.database.rules.engine.preflight.RuleCRUD.get_rules",
+                AsyncMock(return_value=rules),
+            ),
+        ):
+            result = await check_request_eligibility(
+                _sample_osu_beatmapset(),
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        q = result["queues"][0]
+        assert q["eligible"] is True
+        assert q["rules"][0]["status"] == "deferred"
+
+    async def test_defers_malformed_composite_instead_of_failing(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        db = self._mock_db(queue=_make_queue())
+        rules = [
+            _make_rule(
+                22,
+                "composite",
+                {
+                    "operator": "xor",
+                    "rules": [{"type": "beatmap_duration", "config": {"max_seconds": 180}}],
+                },
+            )
+        ]
+
+        with (
+            patch(
+                "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=True)
+            ),
+            patch(
+                "app.database.rules.engine.preflight.RuleCRUD.get_rules",
+                AsyncMock(return_value=rules),
+            ),
+        ):
+            result = await check_request_eligibility(
+                _sample_osu_beatmapset(),
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        q = result["queues"][0]
+        assert q["eligible"] is True
+        assert q["rules"][0]["status"] == "deferred"
+        assert q["rules"][0]["message"] == "Checked when you submit"
+
+    async def test_defers_retryable_rule_error(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        db = self._mock_db(queue=_make_queue())
+        rules = [_make_rule(23, "beatmap_duration", {"max_seconds": 180, "logic": "max"})]
+
+        with (
+            patch(
+                "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=True)
+            ),
+            patch(
+                "app.database.rules.engine.preflight.RuleCRUD.get_rules",
+                AsyncMock(return_value=rules),
+            ),
+            patch(
+                "app.database.rules.engine.preflight.evaluate_rule",
+                AsyncMock(return_value=RuleEvaluation(RuleOutcome.RETRYABLE)),
+            ),
+        ):
+            result = await check_request_eligibility(
+                _sample_osu_beatmapset(),
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        q = result["queues"][0]
+        assert q["eligible"] is True
+        assert q["rules"][0]["status"] == "deferred"
+        assert q["rules"][0]["message"] == "Checked when you submit"
+
+    async def test_unreadable_queue_reports_not_found(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        db = self._mock_db(queue=_make_queue())
+
+        with patch(
+            "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=False)
+        ):
+            result = await check_request_eligibility(
+                _sample_osu_beatmapset(),
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        assert result["queues"][0] == {
+            "queue_id": 1,
+            "eligible": False,
+            "reason": "Queue 1 was not found.",
+            "rules": [],
+        }
+
+    async def test_ranked_beatmapset_skips_rule_evaluation(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        db = self._mock_db(queue=_make_queue())
+        ranked_bs = _sample_osu_beatmapset(status="ranked", ranked=1)
+        get_rules = AsyncMock(return_value=[])
+
+        with (
+            patch(
+                "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=True)
+            ),
+            patch("app.database.rules.engine.preflight.RuleCRUD.get_rules", get_rules),
+        ):
+            result = await check_request_eligibility(
+                ranked_bs,
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        get_rules.assert_not_awaited()
+        assert result["queues"][0]["rules"] == []
+
+    async def test_duplicate_request_skips_rule_evaluation(self) -> None:
+        rc = mock_redis_client()
+        rc.exists = AsyncMock(return_value=0)
+        existing_req = SimpleNamespace(id=500, beatmapset_id=11111, queue_id=1)
+        db = self._mock_db(queue=_make_queue(), existing_request=existing_req)  # type: ignore[arg-type]
+        get_rules = AsyncMock(return_value=[])
+
+        with (
+            patch(
+                "app.database.rules.engine.preflight.can_read_queue", AsyncMock(return_value=True)
+            ),
+            patch("app.database.rules.engine.preflight.RuleCRUD.get_rules", get_rules),
+        ):
+            result = await check_request_eligibility(
+                _sample_osu_beatmapset(),
+                [1],
+                caller_user_id=42,
+                db=db,
+                rc=rc,
+            )
+
+        get_rules.assert_not_awaited()
+        assert result["queues"][0]["rules"] == []
 
 
 class TestPreflightOpenAPISpec:
