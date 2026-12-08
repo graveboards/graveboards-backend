@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from enum import Enum
 from typing import TYPE_CHECKING
 
-from connexion.exceptions import Forbidden
-
-from app.database.rules.engine.evaluator import RuleNode, build_rule_node
-from app.database.rules.exceptions import RetryableValidationError, RuleViolationError
+from app.database.rules.engine.outcome import RuleOutcome, evaluate_rule
+from app.database.rules.exceptions import RetryableValidationError
 from app.database.rules.registry import effective_rule_tier
 
 if TYPE_CHECKING:
@@ -20,14 +17,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 TIER3_TIMEOUT = 30
-
-
-class Tier3Outcome(Enum):
-    """Explicit terminal/non-terminal outcomes for a Tier-3 validation."""
-
-    PASS = "pass"
-    VIOLATION = "violation"
-    RETRYABLE = "retryable"
 
 
 class Phase2Runner:
@@ -66,8 +55,8 @@ class Phase2Runner:
 
         outcomes = await asyncio.gather(*tasks)
 
-        rejected = [rt for rt, outcome in outcomes if outcome is Tier3Outcome.VIOLATION]
-        retryable = [rt for rt, outcome in outcomes if outcome is Tier3Outcome.RETRYABLE]
+        rejected = [rt for rt, outcome in outcomes if outcome is RuleOutcome.VIOLATION]
+        retryable = [rt for rt, outcome in outcomes if outcome is RuleOutcome.RETRYABLE]
 
         if rejected:
             return rejected
@@ -84,47 +73,9 @@ class Phase2Runner:
         self,
         rule: QueueRule,
         context: ExecutionContext,
-    ) -> tuple[str, Tier3Outcome]:
-        try:
-            async with asyncio.timeout(TIER3_TIMEOUT):
-                context.last_violation = None
-                rule_node = self._build_node(rule)
-                passed = await rule_node.evaluate(context)
-
-            if passed:
-                return rule.type, Tier3Outcome.PASS
-
-            # Only a captured RuleViolationError is a genuine policy rejection.
-            # A bare False with no violation means the evaluator swallowed an
-            # unexpected error - treat that as retryable, not a rejection, so
-            # infra/programming faults do not masquerade as policy.
-            if isinstance(context.last_violation, RuleViolationError):
-                return rule.type, Tier3Outcome.VIOLATION
-            logger.warning(
-                "Phase 2 validator '%s' returned no pass and no violation; treating as retryable",
-                rule.type,
-            )
-            return rule.type, Tier3Outcome.RETRYABLE
-        except RuleViolationError:
-            return rule.type, Tier3Outcome.VIOLATION
-        except TimeoutError:
-            logger.warning(
-                "Phase 2 validator '%s' timed out after %ds",
-                rule.type,
-                TIER3_TIMEOUT,
-            )
-            return rule.type, Tier3Outcome.RETRYABLE
-        except Forbidden:
-            # A Tier-1 child inside a composite raised Forbidden; surface as a
-            # rejection rather than a retry.
-            return rule.type, Tier3Outcome.VIOLATION
-        except Exception as e:
-            logger.warning(
-                "Phase 2 validator '%s' failed with unexpected error: %s",
-                rule.type,
-                e,
-            )
-            return rule.type, Tier3Outcome.RETRYABLE
+    ) -> tuple[str, RuleOutcome]:
+        evaluation = await evaluate_rule(rule, context, timeout=TIER3_TIMEOUT)
+        return rule.type, evaluation.outcome
 
     def _get_tier(self, rule: QueueRule) -> int:
         return effective_rule_tier(rule.type, rule.config or {})
@@ -145,10 +96,3 @@ class Phase2Runner:
                 sorted(validator_cls.supported_versions),
             )
         return supported
-
-    def _build_node(self, rule: QueueRule) -> RuleNode:
-        rule_data = {
-            "type": rule.type,
-            "config": rule.config or {},
-        }
-        return build_rule_node(rule_data)
