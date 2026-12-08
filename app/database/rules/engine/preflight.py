@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Any
 
 from connexion.exceptions import Forbidden
 
-from app.config import PREFLIGHT_CHECK_NEVER_RANKED
 from app.database.crud.rules import RuleCRUD
 from app.database.models import Queue, Request
 from app.database.queue_access import can_read_queue
@@ -22,7 +21,6 @@ from app.database.rules.validators.metadata import (
     DurationProvider,
     SongIdentityProvider,
 )
-from app.osu_api import OsuAPIClient
 from app.redis_client import Namespace
 from app.redis_client.models import QueueRequestHandlerTask
 
@@ -85,13 +83,11 @@ async def _has_pending_task(rc: RedisClient, queue_id: int, beatmapset_id: int) 
 async def _evaluate_single_rule(
     rule: QueueRule,
     context: ExecutionContext,
-    *,
-    check_never_ranked: bool,
 ) -> tuple[str, str | None]:
     """Return ``(status, message)`` where status is ``pass``, ``fail``, or ``deferred``."""
     config = rule.config or {}
 
-    if not check_never_ranked and _contains_rule_type(rule.type, config, _DEFERRED_RULE_TYPES):
+    if _contains_rule_type(rule.type, config, _DEFERRED_RULE_TYPES):
         return "deferred", "Checked after you submit"
 
     rule_node = build_rule_node({"type": rule.type, "config": config})
@@ -119,12 +115,8 @@ async def check_request_eligibility(
     caller_user_id: int,
     db: PostgresqlDB,
     rc: RedisClient,
-    check_never_ranked: bool | None = None,
 ) -> dict[str, Any]:
     """Evaluate request eligibility across queues without mutating DB or rule-quota state."""
-    run_never_ranked = (
-        PREFLIGHT_CHECK_NEVER_RANKED if check_never_ranked is None else check_never_ranked
-    )
     beatmapset_obj, beatmaps = parse_osu_beatmapset(beatmapset_dict)
 
     beatmapset_eligible = beatmapset_obj.status not in RANKED_BEATMAPSET_STATUSES
@@ -138,103 +130,92 @@ async def check_request_eligibility(
     rule_crud = RuleCRUD()
     queue_results: list[dict[str, Any]] = []
 
-    osu_client_cm = OsuAPIClient(rc) if run_never_ranked else None
-    osu_client = await osu_client_cm.__aenter__() if osu_client_cm is not None else None
-
-    try:
-        for queue_id in unique_queue_ids:
-            queue = await db.get(Queue, id=queue_id)
-            if not queue or not await can_read_queue(db, queue, caller_user_id):
-                queue_results.append(
-                    {
-                        "queue_id": queue_id,
-                        "eligible": False,
-                        "reason": f"Queue {queue_id} was not found.",
-                        "rules": [],
-                    }
-                )
-                continue
-
-            if not queue.is_open:
-                queue_results.append(
-                    {
-                        "queue_id": queue_id,
-                        "eligible": False,
-                        "reason": f"The queue '{queue.name}' is closed.",
-                        "rules": [],
-                    }
-                )
-                continue
-
-            duplicate_reason: str | None = None
-            if await db.get(Request, beatmapset_id=beatmapset_obj.id, queue_id=queue_id):
-                duplicate_reason = f"This beatmapset has already been requested in '{queue.name}'."
-            elif await _has_pending_task(rc, queue_id, beatmapset_obj.id):
-                duplicate_reason = (
-                    f"A request for this beatmapset in '{queue.name}' is already being processed."
-                )
-
-            public_rules: list[dict[str, Any]] = []
-            first_public_failure: str | None = None
-            hidden_blocked = False
-
-            async with db.session() as session:
-                active_rules = await rule_crud.get_rules(
-                    queue_id, only_active=True, session=session
-                )
-                context = ExecutionContext(
-                    queue_id=queue_id,
-                    user_id=caller_user_id,
-                    beatmapset=beatmapset_obj,
-                    beatmaps=beatmaps,
-                    db=db,
-                    redis=rc,
-                    osu_client=osu_client,
-                    session=session,
-                    metadata_providers=_METADATA_PROVIDERS,
-                )
-
-                for rule in active_rules:
-                    if not _is_version_supported(rule):
-                        continue
-
-                    status, message = await _evaluate_single_rule(
-                        rule, context, check_never_ranked=run_never_ranked
-                    )
-
-                    if rule.is_public:
-                        public_rules.append(
-                            {
-                                "rule_id": rule.id,
-                                "type": rule.type,
-                                "status": status,
-                                "message": message,
-                            }
-                        )
-                        if status == "fail" and first_public_failure is None:
-                            first_public_failure = message or "A queue rule did not pass."
-                    elif status == "fail":
-                        hidden_blocked = True
-
-            reason = (
-                beatmapset_reason
-                or duplicate_reason
-                or first_public_failure
-                or (_HIDDEN_RULE_REASON if hidden_blocked else None)
-            )
-            eligible = reason is None
-
+    for queue_id in unique_queue_ids:
+        queue = await db.get(Queue, id=queue_id)
+        if not queue or not await can_read_queue(db, queue, caller_user_id):
             queue_results.append(
                 {
                     "queue_id": queue_id,
-                    "eligible": eligible,
-                    "reason": reason,
-                    "rules": public_rules,
+                    "eligible": False,
+                    "reason": f"Queue {queue_id} was not found.",
+                    "rules": [],
                 }
             )
-    finally:
-        if osu_client_cm is not None:
-            await osu_client_cm.__aexit__(None, None, None)
+            continue
+
+        if not queue.is_open:
+            queue_results.append(
+                {
+                    "queue_id": queue_id,
+                    "eligible": False,
+                    "reason": f"The queue '{queue.name}' is closed.",
+                    "rules": [],
+                }
+            )
+            continue
+
+        duplicate_reason: str | None = None
+        if await db.get(Request, beatmapset_id=beatmapset_obj.id, queue_id=queue_id):
+            duplicate_reason = f"This beatmapset has already been requested in '{queue.name}'."
+        elif await _has_pending_task(rc, queue_id, beatmapset_obj.id):
+            duplicate_reason = (
+                f"A request for this beatmapset in '{queue.name}' is already being processed."
+            )
+
+        public_rules: list[dict[str, Any]] = []
+        first_public_failure: str | None = None
+        hidden_blocked = False
+
+        async with db.session() as session:
+            active_rules = await rule_crud.get_rules(queue_id, only_active=True, session=session)
+            context = ExecutionContext(
+                queue_id=queue_id,
+                user_id=caller_user_id,
+                beatmapset=beatmapset_obj,
+                beatmaps=beatmaps,
+                db=db,
+                redis=rc,
+                osu_client=None,
+                session=session,
+                metadata_providers=_METADATA_PROVIDERS,
+            )
+
+            for rule in active_rules:
+                if not _is_version_supported(rule):
+                    continue
+
+                status, message = await _evaluate_single_rule(rule, context)
+
+                if rule.is_public:
+                    public_rules.append(
+                        {
+                            "rule_id": rule.id,
+                            "type": rule.type,
+                            "status": status,
+                            "message": message,
+                        }
+                    )
+                    if status == "fail" and first_public_failure is None:
+                        first_public_failure = message or "A queue rule did not pass."
+                elif status == "fail":
+                    hidden_blocked = True
+
+        reason = (
+            beatmapset_reason
+            or duplicate_reason
+            or first_public_failure
+            or (_HIDDEN_RULE_REASON if hidden_blocked else None)
+        )
+        eligible = reason is None
+
+        queue_results.append(
+            {
+                "queue_id": queue_id,
+                "eligible": eligible,
+                "reason": reason,
+                "rules": public_rules,
+            }
+        )
 
     return {
         "beatmapset_eligible": beatmapset_eligible,

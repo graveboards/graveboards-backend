@@ -324,7 +324,6 @@ class TestRequestPreflightCheck:
                 caller_user_id=42,
                 db=db,
                 rc=rc,
-                check_never_ranked=False,
             )
 
         assert result["beatmapset_eligible"] is True
