@@ -28,6 +28,13 @@ BeatmapsetResult:
             schema:
                 $ref: "../../schemas/beatmapset.yaml#/Beatmapset"
 
+BeatmapsetPreviewResult:
+    description: Ephemeral osu! beatmapset preview
+    content:
+        application/json:
+            schema:
+                $ref: "../../schemas/beatmapset.yaml#/BeatmapsetPreview"
+
 BeatmapsetUpdated:
     description: Beatmapset update info
     content:

@@ -23,9 +23,9 @@ if TYPE_CHECKING:
 from app.security import role_authorization
 from app.spec import get_include_schema
 
-from . import listings, snapshots, tags
+from . import listings, preview, snapshots, tags
 
-__all__ = ["get", "listings", "post", "search", "snapshots", "tags"]
+__all__ = ["get", "listings", "post", "preview", "search", "snapshots", "tags"]
 
 
 @api_query(ModelClass.BEATMAPSET, many=True)

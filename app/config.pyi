@@ -40,6 +40,7 @@ class Config:
     DEV_ADMIN_USER_ID: int
     DEV_USER_ID: int
     OSU_API_MIN_INTERVAL_SECONDS: float
+    PREFLIGHT_CHECK_NEVER_RANKED: bool
     SERVICES: dict[str, ServiceSettings]
     PROJECT_ROOT: Path
     SPEC_DIR: str
@@ -82,6 +83,7 @@ JWT_ALGORITHM: str
 POSTGRESQL_CONFIGURATION: dict[str, Any]
 REDIS_CONFIGURATION: dict[str, Any]
 OAUTH_CONFIGURATION: dict[str, Any]
+PREFLIGHT_CHECK_NEVER_RANKED: bool
 TEST_POSTGRESQL_CONFIGURATION: dict[str, Any]
 TEST_REDIS_CONFIGURATION: dict[str, Any]
 

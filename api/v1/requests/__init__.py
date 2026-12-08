@@ -48,9 +48,9 @@ from app.security import role_authorization, with_authenticated_user_id
 from app.security.overrides import queue_manager_or_requester_override, queue_owner_override
 from app.spec import get_include_schema
 
-from . import tasks
+from . import check, tasks
 
-__all__ = ["delete", "get", "patch", "post", "search", "tasks"]
+__all__ = ["check", "delete", "get", "patch", "post", "search", "tasks"]
 
 _METADATA_PROVIDERS = {
     "song_identity": SongIdentityProvider,
