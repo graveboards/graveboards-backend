@@ -38,8 +38,12 @@ QueueRule:
             description: The type of rule
         config:
             type: object
-            description: Restriction-specific configuration (see individual type schemas)
-            oneOf:
+            description: |
+                Restriction-specific configuration (see individual type schemas).
+                The server validates it against the schema for the selected `type`;
+                the union here documents the accepted shapes and keeps generated
+                clients useful.
+            anyOf:
                 - $ref: "#/RateLimitConfig"
                 - $ref: "#/CooldownConfig"
                 - $ref: "#/BlacklistConfig"
@@ -623,8 +627,12 @@ RuleCreate:
             description: The type of rule
         config:
             type: object
-            description: Restriction-specific configuration (see individual type schemas)
-            oneOf:
+            description: |
+                Restriction-specific configuration (see individual type schemas).
+                The server validates it against the schema for the selected `type`;
+                the union here documents the accepted shapes and keeps generated
+                clients useful.
+            anyOf:
                 - $ref: "#/RateLimitConfig"
                 - $ref: "#/CooldownConfig"
                 - $ref: "#/BlacklistConfig"
@@ -670,8 +678,12 @@ RuleUpdate:
             description: Show or hide this rule from non-owner/manager viewers
         config:
             type: object
-            description: Restriction-specific configuration (see individual type schemas)
-            oneOf:
+            description: |
+                Restriction-specific configuration (see individual type schemas).
+                The server validates it against the schema for the selected `type`;
+                the union here documents the accepted shapes and keeps generated
+                clients useful.
+            anyOf:
                 - $ref: "#/RateLimitConfig"
                 - $ref: "#/CooldownConfig"
                 - $ref: "#/BlacklistConfig"
