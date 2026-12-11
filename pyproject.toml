@@ -33,7 +33,9 @@ dependencies = [
     "alembic>=1.18.0",
     "authlib>=1.6.0",
     "brotli>=1.1",
-    "connexion[swagger-ui,uvicorn]>=3.3.0",
+    # 3.4.0 replaced the $ref resolver with referencing.Registry, which changes how
+    # fragments resolve; cap the minor so the next change of that kind is deliberate.
+    "connexion[swagger-ui,uvicorn]>=3.4.0,<3.5",
     "cryptography>=46.0.0",
     "numpy>=2.0",
     "psycopg2-binary>=2.9.0",
@@ -94,8 +96,6 @@ addopts = [
     "--durations=20",
 ]
 filterwarnings = [
-    "ignore:.*jsonschema.*RefResolver is deprecated::connexion",
-    "ignore:.*jsonschema.*RefResolutionError is deprecated::connexion",
     "ignore:.*iscoroutinefunction.*is deprecated",
 ]
 markers = [

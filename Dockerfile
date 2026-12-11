@@ -7,13 +7,19 @@ WORKDIR /build
 # Remove once psycopg2 publishes a 3.14 wheel
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev build-essential && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml .
+COPY pyproject.toml uv.lock ./
 COPY app/version.py app/version.py
 COPY README.md .
 COPY LICENSE .
 
-RUN pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore hatchling && \
-    pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore .
+# Install runtime dependencies from the lockfile: `pip install .` alone resolves every
+# floor-only constraint to whatever is newest, so the image and CI can disagree.
+RUN pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore uv hatchling && \
+    uv export --frozen --no-emit-project -o /tmp/requirements.txt && \
+    pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore \
+        -r /tmp/requirements.txt && \
+    pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore \
+        --no-deps --no-build-isolation .
 
 FROM python:3.14-slim AS test-builder
 
@@ -24,13 +30,17 @@ WORKDIR /build
 # Remove once psycopg2 publishes a 3.14 wheel
 RUN apt-get update && apt-get install -y --no-install-recommends libpq-dev build-essential && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml .
+COPY pyproject.toml uv.lock ./
 COPY app/version.py app/version.py
 COPY README.md .
 COPY LICENSE .
 
-RUN pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore hatchling && \
-    pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore ".[dev]"
+RUN pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore uv hatchling && \
+    uv export --frozen --all-extras --no-emit-project -o /tmp/requirements.txt && \
+    pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore \
+        -r /tmp/requirements.txt && \
+    pip install --no-cache-dir --prefix=/usr/local --root-user-action=ignore \
+        --no-deps --no-build-isolation .
 
 FROM python:3.14-slim AS runner
 

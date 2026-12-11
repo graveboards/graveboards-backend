@@ -84,12 +84,17 @@ class TestLoadSpec:
     # ------------------------------------------------------------------
 
     def test_load_spec_prod_mode_returns_cached(self, mock_pickle: Any) -> None:
-        """In prod mode, load_spec returns the cached spec directly."""
+        """In prod mode, load_spec returns the cached spec when the build options match."""
         from app.enums import Env
 
-        mock_pickle.load.return_value = {"spec": "cached_spec", "build_options": {}}
+        options = {"env": Env.PROD, "disable_security": False}
+        mock_pickle.load.return_value = {"spec": "cached_spec", "build_options": options}
 
-        with patch("app.spec.load.ENV", Env.PROD), patch("app.spec.load.Path") as mock_path_cls:
+        with (
+            patch("app.spec.load.ENV", Env.PROD),
+            patch("app.spec.load._current_build_options", return_value=options),
+            patch("app.spec.load.Path") as mock_path_cls,
+        ):
             mock_cache_file = MagicMock()
             mock_cache_file.exists.return_value = True
             mock_cache_file.open.return_value.__enter__.return_value = MagicMock()
@@ -99,15 +104,53 @@ class TestLoadSpec:
 
         assert result == "cached_spec"
 
+    def test_load_spec_prod_invalidates_on_options(self, mock_pickle: Any) -> None:
+        """A production cache built with different options is rebuilt.
+
+        Without this, upgrading the resolver would leave production serving a spec
+        produced by the previous version for as long as the instance volume lives.
+        """
+        from app.enums import Env
+
+        mock_pickle.load.return_value = {
+            "spec": "old_spec",
+            "build_options": {"env": Env.PROD, "disable_security": False, "connexion": "3.3.0"},
+        }
+
+        with (
+            patch("app.spec.load.ENV", Env.PROD),
+            patch(
+                "app.spec.load._current_build_options",
+                return_value={"env": Env.PROD, "disable_security": False, "connexion": "3.4.0"},
+            ),
+            patch("app.spec.load.Path") as mock_path_cls,
+        ):
+            mock_cache_file = MagicMock()
+            mock_cache_file.exists.return_value = True
+            mock_cache_file.open.return_value.__enter__.return_value = MagicMock()
+            mock_path_cls.return_value = mock_cache_file
+
+            with patch("app.spec.load._build_spec") as mock_build:
+                mock_build.return_value = {"spec": "rebuilt"}
+                result = load_spec()
+
+        assert result == {"spec": "rebuilt"}
+        mock_build.assert_called_once()
+
     def test_load_spec_with_existing_cache(
         self, mock_yaml_full_load: Any, mock_resolve_refs: Any, mock_pickle: Any
     ) -> None:
-        """load_spec uses existing valid cache in prod mode."""
+        """load_spec uses an existing cache whose build options match."""
         from app.enums import Env
 
-        mock_pickle.load.return_value = {"spec": "cached", "build_options": {}}
+        options = {"env": Env.PROD, "disable_security": False}
+        mock_pickle.load.return_value = {"spec": "cached", "build_options": options}
 
-        with patch("app.spec.load.ENV", Env.PROD), patch("app.spec.load.Path") as mock_path_cls:
+        with (
+            patch("app.spec.load.ENV", Env.PROD),
+            patch("app.spec.load._current_build_options", return_value=options),
+            patch("app.spec.load.Path") as mock_path_cls,
+        ):
             mock_cache_file = MagicMock()
             mock_cache_file.exists.return_value = True
             mock_cache_file.open.return_value.__enter__.return_value = MagicMock()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pickle
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from pickle import PickleError as _PickleError
 from typing import Any
@@ -23,9 +24,9 @@ logger = get_logger(__name__)
 def load_spec() -> dict[str, Any]:
     """Load the OpenAPI specification with environment-aware caching.
 
-    In production, always returns the cached spec if present. In non-production
-    environments, invalidates the cache when any YAML spec file has a newer modification
-    time, or the current build options differ from those stored in the cache.
+    The cache is rebuilt when the build options differ (environment, security mode, or
+    the resolver versions that produced it) in every environment, and additionally when
+    any YAML spec file is newer than the cache outside production.
 
     If the cache is missing or invalid, rebuilds the spec and refreshes the cache.
 
@@ -46,15 +47,18 @@ def load_spec() -> dict[str, Any]:
         logger.warning("Spec cache at %s is corrupt — rebuilding", CACHE_FILE)
         return _build_spec()
 
+    cached_options = payload.get("build_options", {})
+
+    # Checked before the production early-return: a dependency upgrade changes how the
+    # spec resolves, and production would otherwise serve a spec built by the previous
+    # resolver for as long as the volume lives.
+    if cached_options != _current_build_options():
+        return _build_spec()
+
     if ENV.value == Env.PROD.value:
         return typing_cast("dict[str, Any]", payload["spec"])
 
-    cache_mtime = cache_path.stat().st_mtime
-    latest_spec_mtime = _get_latest_spec_mtime()
-
-    cached_options = payload.get("build_options", {})
-
-    if cache_mtime < latest_spec_mtime or cached_options != _current_build_options():
+    if cache_path.stat().st_mtime < _get_latest_spec_mtime():
         return _build_spec()
 
     return typing_cast("dict[str, Any]", payload["spec"])
@@ -116,7 +120,22 @@ def _current_build_options() -> dict[str, Any]:
     -------
         dict: A mapping of build-relevant configuration values.
     """
-    return {"env": ENV, "disable_security": not get_security_enabled()}
+    return {
+        "env": ENV,
+        "disable_security": not get_security_enabled(),
+        # The resolved spec is a function of the resolver, so an upgrade has to
+        # invalidate the cache rather than leave a spec built by the old one in place.
+        "connexion": _package_version("connexion"),
+        "referencing": _package_version("referencing"),
+    }
+
+
+def _package_version(name: str) -> str:
+    """Return an installed package version, or ``"unknown"`` if it is not installed."""
+    try:
+        return version(name)
+    except PackageNotFoundError:
+        return "unknown"
 
 
 def _get_latest_spec_mtime() -> float:
