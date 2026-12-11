@@ -97,6 +97,28 @@ QueueById:
             404:
                 $ref: "../responses/404/generic.yaml#/NotFound"
 
+    delete:
+        summary: Deletes a queue
+        description: >
+            Removes the queue together with its rules and every request submitted to
+            it. The queue owner or an admin may delete it.
+        tags:
+            - Queues
+        security:
+            - BearerAuth: []
+            - ApiKeyAuth: []
+        parameters:
+            - $ref: "../parameters/path/queue.yaml#/QueueId"
+        responses:
+            200:
+                $ref: "../responses/200/queue.yaml#/QueueDeleted"
+            401:
+                $ref: "../responses/401/generic.yaml#/Unauthorized"
+            403:
+                $ref: "../responses/403/generic.yaml#/Forbidden"
+            404:
+                $ref: "../responses/404/generic.yaml#/NotFound"
+
 QueueRules:
     get:
         summary: Returns all rules for a queue

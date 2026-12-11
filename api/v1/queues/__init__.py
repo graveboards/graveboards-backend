@@ -22,7 +22,7 @@ from app.security import role_authorization, with_authenticated_user_id
 from app.security.overrides import queue_owner_override
 from app.spec import get_include_schema
 
-__all__ = ["get", "patch", "post", "search"]
+__all__ = ["delete", "get", "patch", "post", "search"]
 
 
 @with_authenticated_user_id()
@@ -158,3 +158,25 @@ async def patch(queue_id: int, body: dict[str, Any], **_kwargs: Any) -> APIRespo
         await db.update(Queue, queue_id, **delta)
 
     return {"message": "Queue updated successfully!"}, 200, {"Content-Type": "application/json"}
+
+
+@role_authorization(RoleName.ADMIN, override=queue_owner_override)
+async def delete(queue_id: int, **_kwargs: Any) -> APIResponse:
+    """Delete a queue together with its rules and requests.
+
+    The foreign keys cascade, so a single row delete removes everything that
+    references the queue.
+
+    Returns:
+        Tuple of (message, status code, headers).
+    """
+    db: PostgresqlDB = request.state.db
+
+    queue = await db.get(Queue, id=queue_id)
+
+    if not queue:
+        raise NotFound(f"Queue with ID '{queue_id}' not found")
+
+    await db.delete(Queue, id=queue_id)
+
+    return {"message": "Queue deleted successfully!"}, 200, {"Content-Type": "application/json"}

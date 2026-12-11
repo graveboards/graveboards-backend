@@ -37,3 +37,13 @@ QueuePatched:
                 properties:
                     message:
                         type: string
+
+QueueDeleted:
+    description: Queue deleted info
+    content:
+        application/json:
+            schema:
+                type: object
+                properties:
+                    message:
+                        type: string

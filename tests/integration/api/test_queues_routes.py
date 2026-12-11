@@ -584,3 +584,146 @@ class TestQueuesGetIntegration:
 
 
 # Unit tests
+
+
+class TestQueuesDeleteIntegration:
+    """Integration tests for DELETE /api/v1/queues/{queue_id}."""
+
+    TEST_QUEUE_ID = 1
+    ADMIN_ID = 11111111
+    OWNER_ID = 99999999
+
+    @staticmethod
+    def _auth(user_id: int) -> Any:
+        from contextlib import ExitStack
+
+        stack = ExitStack()
+        for module in (
+            "role_authorization",
+            "auth_context",
+            "ownership_authorization",
+            "ownership_filter",
+            "utils",
+        ):
+            stack.enter_context(
+                patch(
+                    f"app.security.decorators.{module}.get_authenticated_user_id",
+                    return_value=user_id,
+                )
+            )
+
+        return stack
+
+    @staticmethod
+    def _db(queue: Any, user: Any) -> AsyncMock:
+        from app.database.models import Queue
+
+        mock_db = AsyncMock()
+
+        async def mock_get(model: Any, **kwargs: Any) -> Any:
+            return queue if model == Queue else user
+
+        mock_db.get = AsyncMock(side_effect=mock_get)
+        mock_db.delete = AsyncMock()
+
+        return mock_db
+
+    @staticmethod
+    def _queue(owner_id: int) -> Any:
+        queue = MagicMock()
+        queue.id = TestQueuesDeleteIntegration.TEST_QUEUE_ID
+        queue.user_id = owner_id
+        queue.name = "Test Queue"
+        return queue
+
+    @staticmethod
+    def _user(user_id: int, admin: bool) -> Any:
+        user = MagicMock()
+        user.id = user_id
+        if admin:
+            role = MagicMock()
+            role.name = "admin"
+            user.roles = [role]
+        else:
+            user.roles = []
+        return user
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    async def test_admin_can_delete_queue(
+        self, test_client_with_mocks: Any, admin_user_token: Any
+    ) -> None:
+        """An admin can delete a queue they do not own."""
+        from app.database.models import Queue
+
+        mock_db = self._db(self._queue(self.OWNER_ID), self._user(self.ADMIN_ID, admin=True))
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with self._auth(self.ADMIN_ID):
+            response = test_client.delete(
+                f"/api/v1/queues/{self.TEST_QUEUE_ID}",
+                headers={"Authorization": f"Bearer {admin_user_token}"},
+            )
+
+        assert response.status_code == 200
+        assert "deleted successfully" in response.json()["message"].lower()
+        mock_db.delete.assert_awaited_once_with(Queue, id=self.TEST_QUEUE_ID)
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    async def test_queue_owner_can_delete_queue(
+        self, test_client_with_mocks: Any, admin_user_token: Any
+    ) -> None:
+        """A non-admin owner can delete their own queue."""
+        from app.database.models import Queue
+
+        mock_db = self._db(self._queue(self.OWNER_ID), self._user(self.OWNER_ID, admin=False))
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with self._auth(self.OWNER_ID):
+            response = test_client.delete(
+                f"/api/v1/queues/{self.TEST_QUEUE_ID}",
+                headers={"Authorization": f"Bearer {admin_user_token}"},
+            )
+
+        assert response.status_code == 200
+        mock_db.delete.assert_awaited_once_with(Queue, id=self.TEST_QUEUE_ID)
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    async def test_non_owner_gets_forbidden_on_delete(
+        self, test_client_with_mocks: Any, admin_user_token: Any
+    ) -> None:
+        """A non-admin who does not own the queue cannot delete it."""
+        from app.security import generate_token
+
+        stranger_id = 88888888
+        mock_db = self._db(self._queue(self.OWNER_ID), self._user(stranger_id, admin=False))
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with self._auth(stranger_id):
+            response = test_client.delete(
+                f"/api/v1/queues/{self.TEST_QUEUE_ID}",
+                headers={"Authorization": f"Bearer {generate_token(stranger_id)}"},
+            )
+
+        assert response.status_code == 403
+        mock_db.delete.assert_not_awaited()
+
+    @pytest.mark.integration
+    @pytest.mark.asyncio
+    async def test_delete_missing_queue_returns_not_found(
+        self, test_client_with_mocks: Any, admin_user_token: Any
+    ) -> None:
+        """Deleting a queue that does not exist is a 404."""
+        mock_db = self._db(None, self._user(self.ADMIN_ID, admin=True))
+        test_client = test_client_with_mocks(mock_db=mock_db)
+
+        with self._auth(self.ADMIN_ID):
+            response = test_client.delete(
+                f"/api/v1/queues/{self.TEST_QUEUE_ID}",
+                headers={"Authorization": f"Bearer {admin_user_token}"},
+            )
+
+        assert response.status_code == 404
+        mock_db.delete.assert_not_awaited()
