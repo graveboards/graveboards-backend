@@ -22,7 +22,7 @@ LanguageIdConditions:
             type: boolean
 
 LanguageIdValue:
-    $ref: "../../../sub_schemas/language.yaml#/LanguageId"
+    $ref: "../../sub_schemas/language.yaml#/LanguageId"
 
 LanguageIdContainer:
     type: array

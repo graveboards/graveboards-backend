@@ -21,12 +21,12 @@ ChecksumConditions:
         is_null:
             type: boolean
         regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
         not_regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
 
 ChecksumValue:
-    $ref: "../../../sub_schemas/checksum.yaml#/Checksum"
+    $ref: "../../sub_schemas/checksum.yaml#/Checksum"
 
 ChecksumContainer:
     type: array

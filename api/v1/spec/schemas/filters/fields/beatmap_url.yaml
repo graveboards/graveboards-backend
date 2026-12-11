@@ -21,12 +21,12 @@ BeatmapUrlConditions:
         is_null:
             type: boolean
         regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
         not_regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
 
 BeatmapUrlValue:
-    $ref: "../../../sub_schemas/beatmap_url.yaml#/BeatmapUrl"
+    $ref: "../../sub_schemas/beatmap_url.yaml#/BeatmapUrl"
 
 BeatmapUrlContainer:
     type: array

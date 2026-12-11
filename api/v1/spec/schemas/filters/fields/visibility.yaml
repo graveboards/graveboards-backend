@@ -22,7 +22,7 @@ VisibilityConditions:
             type: boolean
 
 VisibilityValue:
-    $ref: "../../../sub_schemas/visibility.yaml#/Visibility"
+    $ref: "../../sub_schemas/visibility.yaml#/Visibility"
 
 VisibilityContainer:
     type: array

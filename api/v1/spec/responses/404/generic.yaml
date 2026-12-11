@@ -3,4 +3,4 @@ NotFound:
     content:
         application/problem+json:
             schema:
-                $ref: "../../schemas/problem.yaml#Problem"
+                $ref: "../../schemas/problem.yaml#/Problem"

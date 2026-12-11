@@ -21,12 +21,12 @@ PreviewUrlConditions:
         is_null:
             type: boolean
         regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
         not_regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
 
 PreviewUrlValue:
-    $ref: "../../../sub_schemas/preview_url.yaml#/PreviewUrl"
+    $ref: "../../sub_schemas/preview_url.yaml#/PreviewUrl"
 
 PreviewUrlContainer:
     type: array

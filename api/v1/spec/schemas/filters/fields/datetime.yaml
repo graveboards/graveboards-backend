@@ -21,9 +21,9 @@ DatetimeConditions:
         is_null:
             type: boolean
         regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
         not_regex:
-            $ref: "../../../sub_schemas/regex_pattern.yaml#/RegexPattern"
+            $ref: "../../sub_schemas/regex_pattern.yaml#/RegexPattern"
 
 DatetimeValue:
   type: string

@@ -22,7 +22,7 @@ RankedConditions:
             type: boolean
 
 RankedValue:
-    $ref: "../../../sub_schemas/ranked_status.yaml#/Ranked"
+    $ref: "../../sub_schemas/ranked_status.yaml#/Ranked"
 
 RankedContainer:
     type: array

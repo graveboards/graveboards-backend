@@ -22,7 +22,7 @@ LanguageNameConditions:
             type: boolean
 
 LanguageNameValue:
-    $ref: "../../../sub_schemas/language.yaml#/LanguageName"
+    $ref: "../../sub_schemas/language.yaml#/LanguageName"
 
 LanguageNameContainer:
     type: array

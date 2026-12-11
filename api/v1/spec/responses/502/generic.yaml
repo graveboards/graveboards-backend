@@ -3,7 +3,7 @@ BadGateway:
     content:
         application/problem+json:
             schema:
-                $ref: "../../schemas/problem.yaml#Problem"
+                $ref: "../../schemas/problem.yaml#/Problem"
             example:
                 type: about:blank
                 title: Bad Gateway

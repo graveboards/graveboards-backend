@@ -22,7 +22,7 @@ RequestStatusConditions:
             type: boolean
 
 RequestStatusValue:
-    $ref: "../../../sub_schemas/request_status.yaml#/RequestStatus"
+    $ref: "../../sub_schemas/request_status.yaml#/RequestStatus"
 
 RequestStatusContainer:
     type: array

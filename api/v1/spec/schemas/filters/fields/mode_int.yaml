@@ -22,7 +22,7 @@ ModeIntConditions:
             type: boolean
 
 ModeIntValue:
-    $ref: "../../../sub_schemas/ruleset.yaml#/RulesetInt"
+    $ref: "../../sub_schemas/ruleset.yaml#/RulesetInt"
 
 ModeIntContainer:
     type: array

@@ -22,7 +22,7 @@ GenreIdConditions:
             type: boolean
 
 GenreIdValue:
-    $ref: "../../../sub_schemas/genre.yaml#/GenreId"
+    $ref: "../../sub_schemas/genre.yaml#/GenreId"
 
 GenreIdContainer:
     type: array

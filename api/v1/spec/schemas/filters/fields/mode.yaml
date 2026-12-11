@@ -22,7 +22,7 @@ ModeConditions:
             type: boolean
 
 ModeValue:
-    $ref: "../../../sub_schemas/ruleset.yaml#/Ruleset"
+    $ref: "../../sub_schemas/ruleset.yaml#/Ruleset"
 
 ModeContainer:
     type: array

@@ -22,7 +22,7 @@ StatusConditions:
             type: boolean
 
 StatusValue:
-    $ref: "../../../sub_schemas/ranked_status.yaml#/Status"
+    $ref: "../../sub_schemas/ranked_status.yaml#/Status"
 
 StatusContainer:
     type: array
